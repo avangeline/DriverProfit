@@ -1,19 +1,17 @@
 package com.grabdriver.driverprofit.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.grabdriver.driverprofit.ui.theme.GrabGreen
+import com.grabdriver.driverprofit.ui.theme.DriverTheme
 import com.grabdriver.driverprofit.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -27,6 +25,8 @@ fun DatePickerModal(
     onDateSelected: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = DriverTheme.colors
+
     val initialUtcMillis = remember(initialDateString) {
         try {
             val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
@@ -67,6 +67,8 @@ fun DatePickerModal(
 
     DatePickerDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(16.dp),
+        colors = DatePickerDefaults.colors(containerColor = colors.surface),
         confirmButton = {
             Button(
                 onClick = {
@@ -82,26 +84,36 @@ fun DatePickerModal(
                     }
                     onDismiss()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = GrabGreen),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.profit,
+                    contentColor = colors.onProfit
+                ),
                 shape = RoundedCornerShape(10.dp)
             ) {
-                Text("ตกลง", fontWeight = FontWeight.Bold)
+                Text("ตกลง", fontWeight = FontWeight.Medium)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("ยกเลิก")
+                Text("ยกเลิก", color = colors.textSecondary)
             }
         }
     ) {
         DatePicker(
             state = datePickerState,
             showModeToggle = false,
+            colors = DatePickerDefaults.colors(
+                containerColor = colors.surface,
+                selectedDayContainerColor = colors.profit,
+                selectedDayContentColor = colors.onProfit,
+                todayDateBorderColor = colors.profit,
+                todayContentColor = colors.profit
+            ),
             title = {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedButton(
@@ -110,17 +122,18 @@ fun DatePickerModal(
                             onDismiss()
                         },
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        border = BorderStroke(1.dp, colors.hairline),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Today,
+                            imageVector = Icons.Outlined.Today,
                             contentDescription = null,
-                            modifier = Modifier.size(15.dp),
-                            tint = GrabGreen
+                            modifier = Modifier.size(16.dp),
+                            tint = colors.textSecondary
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("วันนี้", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("วันนี้", style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
                     }
 
                     OutlinedButton(
@@ -129,10 +142,11 @@ fun DatePickerModal(
                             onDismiss()
                         },
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        border = BorderStroke(1.dp, colors.hairline),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("เมื่อวาน", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("เมื่อวาน", style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
                     }
                 }
             },
@@ -147,11 +161,11 @@ fun DatePickerModal(
                         val day = cal.get(Calendar.DAY_OF_MONTH)
                         val fDate = String.format(Locale.US, "%04d-%02d-%02d", year, month, day)
                         DateUtils.formatThaiDateWithDay(fDate)
-                    } ?: "เลือกวันในปฏิทิน",
+                    } ?: "เลือกวันที่",
                     modifier = Modifier.padding(start = 20.dp, bottom = 4.dp),
                     style = MaterialTheme.typography.titleMedium,
-                    color = GrabGreen,
-                    fontWeight = FontWeight.Bold
+                    color = colors.textPrimary,
+                    fontWeight = FontWeight.Medium
                 )
             }
         )

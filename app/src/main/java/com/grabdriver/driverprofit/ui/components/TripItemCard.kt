@@ -1,22 +1,24 @@
 package com.grabdriver.driverprofit.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.grabdriver.driverprofit.data.local.entity.TripRecordEntity
-import com.grabdriver.driverprofit.ui.theme.CostOrange
-import com.grabdriver.driverprofit.ui.theme.GrabGreen
-import com.grabdriver.driverprofit.ui.theme.IdleAmber
+import com.grabdriver.driverprofit.ui.theme.DriverTheme
+import com.grabdriver.driverprofit.ui.theme.tabular
+import com.grabdriver.driverprofit.util.FormatUtils
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -29,8 +31,10 @@ fun TripItemCard(
     onViewDetail: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = DriverTheme.colors
     val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
     val timeStr = timeFormat.format(Date(trip.timestamp))
+    val isDeadhead = trip.fare == 0.0
 
     Card(
         modifier = modifier
@@ -38,15 +42,16 @@ fun TripItemCard(
             .clip(RoundedCornerShape(16.dp))
             .clickable { onViewDetail() },
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
+        border = BorderStroke(1.dp, colors.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
+                .padding(16.dp)
         ) {
-            // แถวบน: รอบที่, เวลา, กำไรสุทธิ
+            // แถวบน: รอบที่ + เวลา | กำไรสุทธิ + Chevron
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -56,45 +61,49 @@ fun TripItemCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val isDeadhead = trip.fare == 0.0
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = if (isDeadhead) CostOrange.copy(alpha = 0.15f) else GrabGreen.copy(alpha = 0.12f)
+                        color = if (isDeadhead) colors.cost.copy(alpha = 0.12f) else colors.surfaceRaised,
+                        border = BorderStroke(1.dp, colors.hairline)
                     ) {
                         Text(
                             text = if (isDeadhead) "ตีรถเปล่า" else "#$tripNumber",
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isDeadhead) CostOrange else GrabGreen
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium.tabular,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isDeadhead) colors.cost else colors.textSecondary
                         )
                     }
                     Text(
                         text = timeStr,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.bodySmall.tabular,
+                        color = colors.textMuted
                     )
                 }
 
-                val isNegative = trip.netProfit < 0.0
-                val profitFormatted = if (isNegative) {
-                    String.format(Locale.US, "-฿%.2f", kotlin.math.abs(trip.netProfit))
-                } else {
-                    String.format(Locale.US, "+฿%.2f", trip.netProfit)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val profitColor = if (trip.netProfit < 0.0) colors.loss else colors.profit
+                    Text(
+                        text = FormatUtils.formatSignedBaht(trip.netProfit),
+                        style = MaterialTheme.typography.titleMedium.tabular,
+                        fontWeight = FontWeight.SemiBold,
+                        color = profitColor
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = "ดูรายละเอียด",
+                        tint = colors.textMuted,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
-                val profitColor = if (isNegative) MaterialTheme.colorScheme.error else GrabGreen
-
-                Text(
-                    text = profitFormatted,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = profitColor
-                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // แถวกลาง: ค่ารอบ, ทิป (แตะเพื่อเพิ่ม/แก้), ระยะทาง, เวลาที่ใช้
+            // แถวกลาง: ค่ารอบ + ทิป | ระยะทาง + เวลา
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -102,88 +111,104 @@ fun TripItemCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = if (trip.fare == 0.0) "ค่ารอบ: ฿0 (ตีรถเปล่า)" else "ค่ารอบ: ฿${String.format(Locale.US, "%.0f", trip.fare)}",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = if (isDeadhead) {
+                            "ค่ารอบ ฿0"
+                        } else {
+                            "ค่ารอบ ${FormatUtils.formatWholeOrDecimalBaht(trip.fare)}"
+                        },
+                        style = MaterialTheme.typography.bodyMedium.tabular,
                         fontWeight = FontWeight.Medium,
-                        color = if (trip.fare == 0.0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                        color = if (isDeadhead) colors.textMuted else colors.textPrimary
                     )
 
-                    // ปุ่มกดเพิ่มทิปย้อนหลัง (ถ้าลูกค้าเพิ่งกดให้ในแอป Grab)
-                    if (trip.fare > 0.0 || trip.tip > 0.0) {
+                    if (!isDeadhead || trip.tip > 0.0) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (trip.tip > 0) GrabGreen.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(6.dp),
+                            color = colors.surfaceRaised,
+                            border = BorderStroke(1.dp, colors.hairline),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(6.dp))
                                 .clickable { onAddOrEditTip() }
                         ) {
-                            Text(
-                                text = if (trip.tip > 0) "ทิป ฿${String.format(Locale.US, "%.0f", trip.tip)} ✏️" else "+ ทิป",
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (trip.tip > 0) GrabGreen else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (trip.tip == 0.0) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Add,
+                                        contentDescription = null,
+                                        tint = colors.textSecondary,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (trip.tip > 0.0) {
+                                        "ทิป ${FormatUtils.formatWholeOrDecimalBaht(trip.tip)}"
+                                    } else {
+                                        "ทิป"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.tabular,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (trip.tip > 0.0) colors.profit else colors.textSecondary
+                                )
+                            }
                         }
                     }
                 }
 
+                val durationLabel = if (trip.durationMinutes > 0) " • ${trip.durationMinutes} นาที" else ""
                 Text(
-                    text = "${String.format(Locale.US, "%.1f", trip.distanceKm)} km (${trip.durationMinutes} นาที)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "${String.format(Locale.US, "%.1f", trip.distanceKm)} กม.$durationLabel",
+                    style = MaterialTheme.typography.bodySmall.tabular,
+                    color = colors.textSecondary
                 )
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // แถวล่าง: รายละเอียดค่าน้ำมัน & อัตราสิ้นเปลือง
+            // แถวล่าง: หน้าปัด -> กินจริง | ค่าน้ำมัน
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "หน้าปัด ${String.format(Locale.US, "%.1f", trip.dashKmL)} → กินจริง ${String.format(Locale.US, "%.1f", trip.effectiveKmL)} km/L",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = "หน้าปัด ${String.format(Locale.US, "%.1f", trip.dashKmL)} → จริง ${String.format(Locale.US, "%.1f", trip.effectiveKmL)} km/L",
+                    style = MaterialTheme.typography.labelSmall.tabular,
+                    color = colors.textMuted
+                )
 
                 Text(
-                    text = "ค่าน้ำมัน ฿${String.format(Locale.US, "%.2f", trip.fuelCost)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = CostOrange,
-                    fontWeight = FontWeight.Medium
+                    text = "น้ำมัน ${FormatUtils.formatBaht(trip.fuelCost)}",
+                    style = MaterialTheme.typography.labelSmall.tabular,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.cost
                 )
             }
 
             if (trip.estimatedIdleMinutes > 0) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "⏱️ จอดติด/รอ ~ ${trip.durationMinutes - ((trip.distanceKm / 35.0) * 60).toInt().coerceAtLeast(0)} นาที",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = IdleAmber,
-                    fontSize = 11.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "แตะเพื่อดูรายละเอียด / แก้ไข ❯",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    fontSize = 11.sp
-                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Schedule,
+                        contentDescription = null,
+                        tint = colors.idle,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "จอดนิ่ง/รถติด ~${trip.estimatedIdleMinutes} นาที",
+                        style = MaterialTheme.typography.labelSmall.tabular,
+                        color = colors.idle
+                    )
+                }
             }
         }
     }

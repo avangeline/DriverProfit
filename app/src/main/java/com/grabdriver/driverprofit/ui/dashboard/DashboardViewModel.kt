@@ -10,6 +10,7 @@ import com.grabdriver.driverprofit.data.local.entity.TripRecordEntity
 import com.grabdriver.driverprofit.data.local.entity.VehicleProfileEntity
 import com.grabdriver.driverprofit.data.repository.TripRepository
 import com.grabdriver.driverprofit.domain.model.DailySummary
+import com.grabdriver.driverprofit.domain.model.ThemeMode
 import com.grabdriver.driverprofit.domain.model.TripFilter
 import com.grabdriver.driverprofit.domain.usecase.CalculateTripUseCase
 import com.grabdriver.driverprofit.domain.usecase.ExportTripsToCsvUseCase
@@ -92,6 +93,15 @@ class DashboardViewModel(
     fun setIdleCalculationEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setIdleCalculationEnabled(enabled)
+        }
+    }
+
+    val themeMode: StateFlow<ThemeMode> = repository.themeMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.SYSTEM)
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            repository.setThemeMode(mode)
         }
     }
 
@@ -318,7 +328,7 @@ class DashboardViewModel(
             if (allTrips.isEmpty()) return@launch
 
             val csvContent = exportTripsToCsvUseCase(allTrips)
-            val fileName = "Grab_Trip_Report_$date.csv"
+            val fileName = "DriverProfit_Report_$date.csv"
             val file = File(context.cacheDir, fileName)
 
             FileOutputStream(file).use { fos ->
@@ -334,7 +344,7 @@ class DashboardViewModel(
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/csv"
                 putExtra(Intent.EXTRA_STREAM, fileUri)
-                putExtra(Intent.EXTRA_SUBJECT, "รายงานค่ารอบ Grab วันที่ $date")
+                putExtra(Intent.EXTRA_SUBJECT, "รายงานค่ารอบและค่าน้ำมัน วันที่ $date")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
 

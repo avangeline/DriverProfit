@@ -1,135 +1,209 @@
 package com.grabdriver.driverprofit.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.grabdriver.driverprofit.domain.model.DailySummary
-import com.grabdriver.driverprofit.ui.theme.CostOrange
-import com.grabdriver.driverprofit.ui.theme.GrabGreen
-import com.grabdriver.driverprofit.ui.theme.GrabGreenLight
-import java.util.Locale
-
-import androidx.compose.animation.*
-import androidx.compose.animation.core.tween
+import com.grabdriver.driverprofit.ui.theme.AppMotion
+import com.grabdriver.driverprofit.ui.theme.DriverTheme
+import com.grabdriver.driverprofit.ui.theme.tabular
 import com.grabdriver.driverprofit.util.DateUtils
+import com.grabdriver.driverprofit.util.FormatUtils
+import java.util.Locale
 
 @Composable
 fun SummaryCard(
     summary: DailySummary,
     modifier: Modifier = Modifier
 ) {
+    val colors = DriverTheme.colors
     val isToday = DateUtils.isToday(summary.dateString)
-    val titleText = if (isToday) "กำไรสุทธิวันนี้ (Net Profit)" else "กำไรสุทธิ (${DateUtils.formatThaiDateShort(summary.dateString)})"
+    val titleText = if (isToday) {
+        "กำไรสุทธิวันนี้"
+    } else {
+        "กำไรสุทธิ • ${DateUtils.formatThaiDateShort(summary.dateString)}"
+    }
+
+    val profitColor = when {
+        summary.totalNetProfit > 0.0 -> colors.profit
+        summary.totalNetProfit < 0.0 -> colors.loss
+        else -> colors.textPrimary
+    }
+
+    // สัดส่วนรายได้ต่อค่าน้ำมันสำหรับแถบแสดงผล (Visual Moment)
+    val totalOutflowAndProfit = (summary.totalIncome.coerceAtLeast(0.0) + summary.totalFuelCost.coerceAtLeast(0.0))
+    val targetProfitRatio = when {
+        summary.totalIncome <= 0.0 && summary.totalFuelCost <= 0.0 -> 0f
+        summary.totalNetProfit <= 0.0 -> 0f
+        totalOutflowAndProfit > 0.0 -> (summary.totalNetProfit / summary.totalIncome).toFloat().coerceIn(0f, 1f)
+        else -> 0f
+    }
+    val animatedProfitRatio by animateFloatAsState(
+        targetValue = targetProfitRatio,
+        animationSpec = tween(durationMillis = AppMotion.MediumMs, easing = AppMotion.EaseOut),
+        label = "ProfitSplitBar"
+    )
 
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .animateContentSize(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
+        border = BorderStroke(1.dp, colors.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(20.dp)
         ) {
-            AnimatedContent(
-                targetState = titleText,
-                transitionSpec = {
-                    fadeIn(tween(220)) togetherWith fadeOut(tween(200))
-                },
-                label = "SummaryTitleAnim"
-            ) { title ->
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // ตัวเลขกำไรสีเขียวขนาดใหญ่ ชัดเจน มองง่าย พร้อม animation การเปลี่ยนตัวเลข
-            AnimatedContent(
-                targetState = summary.totalNetProfit,
-                transitionSpec = {
-                    (slideInVertically(tween(250)) { -it / 3 } + fadeIn(tween(250))) togetherWith
-                    (slideOutVertically(tween(200)) { it / 3 } + fadeOut(tween(180)))
-                },
-                label = "ProfitNumberAnim"
-            ) { profit ->
-                val isNegative = profit < 0.0
-                val profitText = if (isNegative) {
-                    String.format(Locale.US, "-฿ %.2f", kotlin.math.abs(profit))
-                } else {
-                    String.format(Locale.US, "฿ %.2f", profit)
-                }
-                Text(
-                    text = profitText,
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (profit >= 0.0) GrabGreen else MaterialTheme.colorScheme.error,
-                    fontSize = 36.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // แถวที่ 1: รายได้รวม | ค่าน้ำมันรวม
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                MetricItem(
-                    label = "รายได้รวม (ค่ารอบ+ทิป)",
-                    value = String.format(Locale.US, "฿%.2f", summary.totalIncome),
-                    valueColor = MaterialTheme.colorScheme.onSurface
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary
                 )
-                MetricItem(
-                    label = "ค่าน้ำมันรวม",
-                    value = String.format(Locale.US, "฿%.2f", summary.totalFuelCost),
-                    valueColor = CostOrange,
-                    isEnd = true
+                Text(
+                    text = "${summary.totalTripsCount} รอบ",
+                    style = MaterialTheme.typography.labelMedium.tabular,
+                    color = colors.textMuted
                 )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = FormatUtils.formatSignedBaht(summary.totalNetProfit),
+                style = MaterialTheme.typography.headlineLarge.tabular,
+                color = profitColor
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // แถบสัดส่วนกำไรสุทธิเทียบค่าน้ำมัน
+            val hasActivity = summary.totalIncome > 0.0 || summary.totalFuelCost > 0.0
+            val trackColor = colors.surfaceRaised
+            val barProfitColor = colors.profit
+            val barCostColor = if (summary.totalNetProfit < 0.0) colors.loss else colors.cost
+
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+            ) {
+                drawRoundRect(
+                    color = trackColor,
+                    topLeft = Offset.Zero,
+                    size = size,
+                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                )
+                if (hasActivity) {
+                    val gapPx = 2.dp.toPx()
+                    if (animatedProfitRatio > 0f && animatedProfitRatio < 1f) {
+                        val profitWidth = (size.width * animatedProfitRatio - gapPx / 2f).coerceAtLeast(0f)
+                        val costStart = profitWidth + gapPx
+                        val costWidth = (size.width - costStart).coerceAtLeast(0f)
+                        drawRect(
+                            color = barProfitColor,
+                            topLeft = Offset.Zero,
+                            size = Size(profitWidth, size.height)
+                        )
+                        drawRect(
+                            color = barCostColor,
+                            topLeft = Offset(costStart, 0f),
+                            size = Size(costWidth, size.height)
+                        )
+                    } else if (animatedProfitRatio >= 1f) {
+                        drawRect(
+                            color = barProfitColor,
+                            topLeft = Offset.Zero,
+                            size = size
+                        )
+                    } else {
+                        drawRect(
+                            color = barCostColor,
+                            topLeft = Offset.Zero,
+                            size = size
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // แถวที่ 2: จำนวนรอบ | ระยะทาง | สิ้นเปลืองเฉลี่ยจริง
+            // แถวเปรียบเทียบรายรับรวม vs ค่าน้ำมัน
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                MetricItem(
-                    label = "จำนวนรอบ",
+                LedgerLegendItem(
+                    dotColor = colors.profit,
+                    label = "รายรับรวม",
+                    value = FormatUtils.formatBaht(summary.totalIncome),
+                    valueColor = colors.textPrimary
+                )
+                LedgerLegendItem(
+                    dotColor = barCostColor,
+                    label = "ค่าน้ำมันรวม",
+                    value = FormatUtils.formatBaht(summary.totalFuelCost),
+                    valueColor = barCostColor,
+                    alignEnd = true
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+            HorizontalDivider(color = colors.hairline)
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // แถวสรุปข้อมูลหน้าปัด: จำนวนรอบ | ระยะทาง | สิ้นเปลืองเฉลี่ยจริง
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                MetricColumn(
+                    label = "รอบที่ได้ค่ารอบ",
                     value = "${summary.totalTripsCount} รอบ",
-                    valueColor = MaterialTheme.colorScheme.onSurface
+                    valueColor = colors.textPrimary,
+                    alignment = Alignment.Start
                 )
-                MetricItem(
+                MetricColumn(
                     label = "ระยะทางรวม",
-                    value = String.format(Locale.US, "%.1f km", summary.totalDistanceKm),
-                    valueColor = MaterialTheme.colorScheme.onSurface,
-                    isCenter = true
+                    value = "${String.format(Locale.US, "%.1f", summary.totalDistanceKm)} กม.",
+                    valueColor = colors.textPrimary,
+                    alignment = Alignment.CenterHorizontally
                 )
-                MetricItem(
-                    label = "กินจริงเฉลี่ย",
+                MetricColumn(
+                    label = "สิ้นเปลืองจริง",
                     value = if (summary.averageEffectiveKmL > 0.0) {
-                        String.format(Locale.US, "%.1f km/L", summary.averageEffectiveKmL)
+                        "${String.format(Locale.US, "%.1f", summary.averageEffectiveKmL)} km/L"
                     } else "-",
-                    valueColor = GrabGreen,
-                    isEnd = true
+                    valueColor = if (summary.averageEffectiveKmL > 0.0) colors.profit else colors.textMuted,
+                    alignment = Alignment.End
                 )
             }
         }
@@ -137,39 +211,61 @@ fun SummaryCard(
 }
 
 @Composable
-private fun MetricItem(
+private fun LedgerLegendItem(
+    dotColor: Color,
     label: String,
     value: String,
     valueColor: Color,
-    isEnd: Boolean = false,
-    isCenter: Boolean = false
+    alignEnd: Boolean = false
 ) {
-    Column(
-        horizontalAlignment = when {
-            isEnd -> Alignment.End
-            isCenter -> Alignment.CenterHorizontally
-            else -> Alignment.Start
+    val colors = DriverTheme.colors
+    Column(horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp.let { 4.dp }) // 4dp scale
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textMuted
+            )
         }
-    ) {
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium.tabular,
+            fontWeight = FontWeight.SemiBold,
+            color = valueColor
+        )
+    }
+}
+
+@Composable
+private fun MetricColumn(
+    label: String,
+    value: String,
+    valueColor: Color,
+    alignment: Alignment.Horizontal
+) {
+    val colors = DriverTheme.colors
+    Column(horizontalAlignment = alignment) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = colors.textMuted
         )
-        Spacer(modifier = Modifier.height(2.dp))
-        AnimatedContent(
-            targetState = value,
-            transitionSpec = {
-                fadeIn(tween(200)) togetherWith fadeOut(tween(150))
-            },
-            label = "MetricValueAnim"
-        ) { targetVal ->
-            Text(
-                text = targetVal,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = valueColor
-            )
-        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium.tabular,
+            fontWeight = FontWeight.Medium,
+            color = valueColor
+        )
     }
 }

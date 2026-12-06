@@ -2,7 +2,7 @@ package com.grabdriver.driverprofit.ui.components
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,35 +11,35 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import com.grabdriver.driverprofit.util.DateUtils
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import kotlinx.coroutines.delay
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.grabdriver.driverprofit.domain.model.TripCalculationResult
 import com.grabdriver.driverprofit.domain.usecase.CalculateTripUseCase
-import com.grabdriver.driverprofit.ui.theme.CostOrange
-import com.grabdriver.driverprofit.ui.theme.GrabGreen
-import com.grabdriver.driverprofit.ui.theme.IdleAmber
+import com.grabdriver.driverprofit.ui.theme.AppMotion
+import com.grabdriver.driverprofit.ui.theme.DriverTheme
+import com.grabdriver.driverprofit.ui.theme.tabular
+import com.grabdriver.driverprofit.util.DateUtils
+import com.grabdriver.driverprofit.util.FormatUtils
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,9 +61,15 @@ fun QuickEntryBottomSheet(
         dateString: String
     ) -> Unit
 ) {
+    val colors = DriverTheme.colors
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val fareFocusRequester = remember { FocusRequester() }
+    val distanceFocusRequester = remember { FocusRequester() }
+    val dashKmLFocusRequester = remember { FocusRequester() }
+    val durationFocusRequester = remember { FocusRequester() }
     val grabCollectFocusRequester = remember { FocusRequester() }
+    val cashReceivedFocusRequester = remember { FocusRequester() }
     val calculateUseCase = remember { CalculateTripUseCase() }
 
     var selectedDateString by remember { mutableStateOf(initialDateString) }
@@ -82,14 +88,15 @@ fun QuickEntryBottomSheet(
     var grabCollectText by remember { mutableStateOf("") }
     var cashReceivedText by remember { mutableStateOf("") }
 
-    // แปลงตัวเลขเพื่อคำนวณสดแบบ Live Preview
     val fare = fareText.toDoubleOrNull() ?: 0.0
     val distance = distanceText.toDoubleOrNull() ?: 0.0
     val dashKmL = dashKmLText.toDoubleOrNull() ?: defaultDashKmL
     val duration = durationText.toIntOrNull() ?: 0
     val tip = tipText.toDoubleOrNull() ?: 0.0
 
-    val liveCalc: TripCalculationResult = remember(fare, tip, distance, dashKmL, duration, fuelPricePerLiter, isIdleCalculationEnabled) {
+    val liveCalc: TripCalculationResult = remember(
+        fare, tip, distance, dashKmL, duration, fuelPricePerLiter, isIdleCalculationEnabled
+    ) {
         calculateUseCase(
             fare = fare,
             tip = tip,
@@ -111,7 +118,8 @@ fun QuickEntryBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = colors.surface,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
     ) {
         Column(
             modifier = Modifier
@@ -128,23 +136,25 @@ fun QuickEntryBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "⚡ บันทึกรอบวิ่งด่วน",
+                    text = "บันทึกรอบวิ่ง",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    color = colors.textPrimary
                 )
                 Text(
-                    text = "ราคาน้ำมัน ฿${String.format(Locale.US, "%.2f", fuelPricePerLiter)}/L",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "น้ำมัน ${FormatUtils.formatBaht(fuelPricePerLiter)}/L",
+                    style = MaterialTheme.typography.bodySmall.tabular,
+                    color = colors.textMuted
                 )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // แถบเลือกวันที่ของรอบวิ่ง (สำหรับบันทึกย้อนหลังได้)
+            // แถบเลือกวันที่ของรอบวิ่ง
+            val dateIsToday = DateUtils.isToday(selectedDateString)
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = if (DateUtils.isToday(selectedDateString)) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f) else GrabGreen.copy(alpha = 0.12f),
+                color = colors.surfaceRaised,
+                border = BorderStroke(1.dp, if (dateIsToday) colors.hairline else colors.profit),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
@@ -153,7 +163,7 @@ fun QuickEntryBottomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -163,61 +173,52 @@ fun QuickEntryBottomSheet(
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.CalendarMonth,
+                            imageVector = Icons.Outlined.CalendarMonth,
                             contentDescription = "วันที่",
-                            tint = if (DateUtils.isToday(selectedDateString)) MaterialTheme.colorScheme.onSurfaceVariant else GrabGreen,
-                            modifier = Modifier.size(20.dp)
+                            tint = if (dateIsToday) colors.textSecondary else colors.profit,
+                            modifier = Modifier.size(18.dp)
                         )
                         Column {
                             Text(
-                                text = if (DateUtils.isToday(selectedDateString)) {
-                                    "วันที่: วันนี้ (${DateUtils.formatThaiDateShort(selectedDateString)})"
+                                text = if (dateIsToday) {
+                                    "วันนี้ (${DateUtils.formatThaiDateShort(selectedDateString)})"
                                 } else {
-                                    "วันที่: ${DateUtils.formatThaiDateWithDay(selectedDateString)}"
+                                    DateUtils.formatThaiDateWithDay(selectedDateString)
                                 },
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (DateUtils.isToday(selectedDateString)) MaterialTheme.colorScheme.onSurface else GrabGreen
+                                style = MaterialTheme.typography.bodyMedium.tabular,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.textPrimary
                             )
-                            if (!DateUtils.isToday(selectedDateString)) {
+                            if (!dateIsToday) {
                                 Text(
-                                    text = "⏳ กำลังบันทึกย้อนหลัง",
+                                    text = "บันทึกย้อนหลัง",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = GrabGreen
+                                    color = colors.profit
                                 )
                             }
                         }
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.padding(start = 4.dp)
-                    ) {
-                        Text(
-                            text = "เปลี่ยนวัน 📅",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = GrabGreen,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
+                    Text(
+                        text = "เปลี่ยนวัน",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.profit
+                    )
                 }
             }
 
             if (showDatePickerDialog) {
                 DatePickerModal(
                     initialDateString = selectedDateString,
-                    onDateSelected = { newDate ->
-                        selectedDateString = newDate
-                    },
+                    onDateSelected = { newDate -> selectedDateString = newDate },
                     onDismiss = { showDatePickerDialog = false }
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // แถวที่ 1: ค่ารอบ & ระยะทาง (ช่องจำเป็น - แตะแล้วไฮไลต์ทั้งหมด)
+            // แถวที่ 1: ค่ารอบ & ระยะทาง
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -226,52 +227,81 @@ fun QuickEntryBottomSheet(
                     AutoSelectTextField(
                         value = fareText,
                         onValueChange = { fareText = it },
-                        label = { Text("ค่ารอบ (บาท) *") },
-                        placeholder = { Text("เช่น 120 หรือ 0") },
+                        label = { Text("ค่ารอบ (บาท)") },
+                        placeholder = { Text("เช่น 120") },
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Decimal,
                             imeAction = ImeAction.Next
                         ),
-                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
+                        keyboardActions = KeyboardActions(
+                            onNext = { distanceFocusRequester.requestFocus() }
+                        ),
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(fareFocusRequester)
+                            .focusProperties { next = distanceFocusRequester }
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    val isDeadheadSelected = fareText == "0"
                     Surface(
-                        shape = RoundedCornerShape(50.dp),
-                        color = if (fareText == "0") CostOrange.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isDeadheadSelected) colors.cost.copy(alpha = 0.12f) else colors.surfaceRaised,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDeadheadSelected) colors.cost else colors.hairline
+                        ),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable {
-                                fareText = if (fareText == "0") "" else "0"
+                                fareText = if (isDeadheadSelected) "" else "0"
                                 if (fareText == "0") {
                                     tipText = ""
                                 }
                             }
                     ) {
-                        Text(
-                            text = if (fareText == "0") "🚗 ตีรถเปล่า (0฿) ✓" else "🚗 ตีรถเปล่า (0฿)",
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (fareText == "0") CostOrange else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (isDeadheadSelected) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = colors.cost,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                            Text(
+                                text = "ตีรถเปล่า (฿0)",
+                                style = MaterialTheme.typography.labelSmall.tabular,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isDeadheadSelected) colors.cost else colors.textSecondary
+                            )
+                        }
                     }
                 }
 
                 AutoSelectTextField(
                     value = distanceText,
                     onValueChange = { distanceText = it },
-                    label = { Text("ระยะทาง (กม.) *") },
+                    label = { Text("ระยะทาง (กม.)") },
                     placeholder = { Text("เช่น 6.5") },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Decimal,
                         imeAction = ImeAction.Next
                     ),
-                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
+                    keyboardActions = KeyboardActions(
+                        onNext = { dashKmLFocusRequester.requestFocus() }
+                    ),
                     singleLine = true,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(distanceFocusRequester)
+                        .focusProperties { next = dashKmLFocusRequester }
                 )
             }
 
@@ -293,47 +323,30 @@ fun QuickEntryBottomSheet(
                     },
                     label = { Text("หน้าปัด (km/L)") },
                     leadingIcon = {
-                        Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            imageVector = Icons.Outlined.Speed,
+                            contentDescription = null,
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
                     },
                     trailingIcon = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(end = 12.dp)
+                            modifier = Modifier.padding(end = 8.dp)
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(50.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(RoundedCornerShape(50.dp))
-                                    .clickable {
-                                        val curr = dashKmLText.toDoubleOrNull() ?: lastValidDashKmL.toDoubleOrNull() ?: 50.0
-                                        val next = String.format(Locale.US, "%.1f", kotlin.math.max(1.0, curr - 0.1))
-                                        dashKmLText = next
-                                        lastValidDashKmL = next
-                                    }
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text("−", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                }
+                            StepMiniButton(label = "−") {
+                                val curr = dashKmLText.toDoubleOrNull() ?: lastValidDashKmL.toDoubleOrNull() ?: 50.0
+                                val next = String.format(Locale.US, "%.1f", kotlin.math.max(1.0, curr - 0.1))
+                                dashKmLText = next
+                                lastValidDashKmL = next
                             }
-                            Surface(
-                                shape = RoundedCornerShape(50.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(RoundedCornerShape(50.dp))
-                                    .clickable {
-                                        val curr = dashKmLText.toDoubleOrNull() ?: lastValidDashKmL.toDoubleOrNull() ?: 50.0
-                                        val next = String.format(Locale.US, "%.1f", curr + 0.1)
-                                        dashKmLText = next
-                                        lastValidDashKmL = next
-                                    }
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text("+", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                }
+                            StepMiniButton(label = "+") {
+                                val curr = dashKmLText.toDoubleOrNull() ?: lastValidDashKmL.toDoubleOrNull() ?: 50.0
+                                val next = String.format(Locale.US, "%.1f", curr + 0.1)
+                                dashKmLText = next
+                                lastValidDashKmL = next
                             }
                         }
                     },
@@ -348,11 +361,23 @@ fun QuickEntryBottomSheet(
                         imeAction = if (isIdleCalculationEnabled) ImeAction.Next else ImeAction.Done
                     ),
                     keyboardActions = KeyboardActions(
-                        onNext = { focusManager.moveFocus(FocusDirection.Next) },
+                        onNext = {
+                            if (isIdleCalculationEnabled) {
+                                durationFocusRequester.requestFocus()
+                            } else {
+                                focusManager.clearFocus()
+                            }
+                        },
                         onDone = { focusManager.clearFocus() }
                     ),
                     singleLine = true,
-                    modifier = if (isIdleCalculationEnabled) Modifier.weight(1f) else Modifier.fillMaxWidth()
+                    modifier = (if (isIdleCalculationEnabled) Modifier.weight(1f) else Modifier.fillMaxWidth())
+                        .focusRequester(dashKmLFocusRequester)
+                        .focusProperties {
+                            if (isIdleCalculationEnabled) {
+                                next = durationFocusRequester
+                            }
+                        }
                 )
 
                 if (isIdleCalculationEnabled) {
@@ -362,7 +387,12 @@ fun QuickEntryBottomSheet(
                         label = { Text("เวลารวม (นาที)") },
                         placeholder = { Text("เช่น 20") },
                         leadingIcon = {
-                            Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(
+                                imageVector = Icons.Outlined.Timer,
+                                contentDescription = null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
                         },
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number,
@@ -370,85 +400,82 @@ fun QuickEntryBottomSheet(
                         ),
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                         singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusRequester(durationFocusRequester)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // ปุ่มเพิ่มทิป + cash tip calculator
+            // ทิปและตัวช่วยคำนวณทิปเงินสด
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Material UI–style deletable chip
-                // ไม่มีทิป → ปุ่ม "💵 เพิ่มทิป"   |   มีทิป → pill chip [ทิป ฿20  ●✕]
                 if (tip > 0.0) {
-                    // ── Deletable chip (pill shape เดียว กด body = เปิด calculator) ──
                     Surface(
-                        shape = RoundedCornerShape(50.dp),
-                        color = GrabGreen,
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.surfaceRaised,
+                        border = BorderStroke(1.dp, colors.profit),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable { showCashTipCalculator = !showCashTipCalculator }
                     ) {
                         Row(
-                            modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "ทิป ฿${tip.toInt()}",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                text = "ทิป ${FormatUtils.formatWholeOrDecimalBaht(tip)}",
+                                style = MaterialTheme.typography.labelMedium.tabular,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.profit
                             )
-                            // วงกลม delete — nested clickable แยกจาก chip body
-                            Box(
-                                contentAlignment = Alignment.Center,
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "ล้างทิป",
+                                tint = colors.textMuted,
                                 modifier = Modifier
-                                    .size(20.dp)
-                                    .clip(RoundedCornerShape(50.dp))
-                                    .background(Color.White.copy(alpha = 0.25f))
-                                    .clickable(
-                                        indication = null,
-                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                    ) {
+                                    .size(16.dp)
+                                    .clickable {
                                         tipText = ""
                                         grabCollectText = ""
                                         cashReceivedText = ""
                                     }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "ยกเลิกทิป",
-                                    modifier = Modifier.size(12.dp),
-                                    tint = Color.White
-                                )
-                            }
+                            )
                         }
                     }
                 } else {
-                    // ── ปุ่มปกติ: เพิ่มทิป ──
                     Surface(
-                        shape = RoundedCornerShape(50.dp),
-                        color = if (showCashTipCalculator) GrabGreen.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.surfaceRaised,
+                        border = BorderStroke(
+                            1.dp,
+                            if (showCashTipCalculator) colors.profit else colors.hairline
+                        ),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable { showCashTipCalculator = !showCashTipCalculator }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(text = "💵", style = MaterialTheme.typography.labelMedium)
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = null,
+                                tint = if (showCashTipCalculator) colors.profit else colors.textSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Text(
                                 text = "เพิ่มทิป",
                                 style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (showCashTipCalculator) GrabGreen else MaterialTheme.colorScheme.onSurface
+                                fontWeight = FontWeight.Medium,
+                                color = if (showCashTipCalculator) colors.profit else colors.textPrimary
                             )
                         }
                     }
@@ -464,17 +491,20 @@ fun QuickEntryBottomSheet(
 
                 AnimatedVisibility(
                     visible = showCashTipCalculator,
-                    enter = expandVertically(tween(250)) + fadeIn(tween(200)),
-                    exit = shrinkVertically(tween(200)) + fadeOut(tween(150))
+                    enter = expandVertically(tween(AppMotion.MediumMs, easing = AppMotion.EaseOut)) +
+                        fadeIn(tween(AppMotion.MediumMs, easing = AppMotion.EaseOut)),
+                    exit = shrinkVertically(tween(AppMotion.FastMs, easing = AppMotion.EaseOut)) +
+                        fadeOut(tween(AppMotion.FastMs, easing = AppMotion.EaseOut))
                 ) {
                     val collectAmount = grabCollectText.toDoubleOrNull() ?: 0.0
                     val receivedAmount = cashReceivedText.toDoubleOrNull() ?: 0.0
                     val cashTip = kotlin.math.max(0.0, receivedAmount - collectAmount)
 
-                    Card(
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                        color = colors.surfaceRaised,
+                        border = BorderStroke(1.dp, colors.hairline)
                     ) {
                         Column(
                             modifier = Modifier.padding(12.dp),
@@ -486,20 +516,20 @@ fun QuickEntryBottomSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "💵 คำนวณทิปเงินสด (ลูกค้าจ่ายเกิน)",
+                                    text = "คำนวณทิปเงินสด (ลูกค้าจ่ายเกิน)",
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = GrabGreen
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.textPrimary
                                 )
                                 IconButton(
                                     onClick = { showCashTipCalculator = false },
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(24.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Close,
+                                        imageVector = Icons.Outlined.Close,
                                         contentDescription = "ปิด",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(14.dp)
+                                        tint = colors.textMuted,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
@@ -511,119 +541,104 @@ fun QuickEntryBottomSheet(
                                 AutoSelectTextField(
                                     value = grabCollectText,
                                     onValueChange = { grabCollectText = it },
-                                    label = { Text("ยอดเก็บตามแอป (฿)") },
+                                    label = { Text("ยอดตามแอป (บาท)") },
                                     placeholder = { Text("เช่น 85") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Decimal,
+                                        imeAction = ImeAction.Next
+                                    ),
+                                    keyboardActions = KeyboardActions(
+                                        onNext = { cashReceivedFocusRequester.requestFocus() }
+                                    ),
                                     singleLine = true,
                                     modifier = Modifier
                                         .weight(1f)
                                         .focusRequester(grabCollectFocusRequester)
+                                        .focusProperties { next = cashReceivedFocusRequester }
                                 )
                                 AutoSelectTextField(
                                     value = cashReceivedText,
                                     onValueChange = { cashReceivedText = it },
-                                    label = { Text("ลูกค้าจ่ายจริง (฿)") },
+                                    label = { Text("ลูกค้าจ่ายจริง (บาท)") },
                                     placeholder = { Text("เช่น 100") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Decimal,
+                                        imeAction = ImeAction.Done
+                                    ),
+                                    keyboardActions = KeyboardActions(
+                                        onDone = { focusManager.clearFocus() }
+                                    ),
                                     singleLine = true,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .focusRequester(cashReceivedFocusRequester)
                                 )
                             }
 
-                            // chip +N สำหรับกดสะสมยอดลูกค้าจ่ายจริง (MUI pill style)
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                // แถว 1: +1  +5  +10  +20  +50
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        text = "จ่าย:",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.width(44.dp)
+                                        text = "จ่าย",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textMuted,
+                                        modifier = Modifier.width(32.dp)
                                     )
                                     listOf(1, 5, 10, 20, 50).forEach { amount ->
-                                        Surface(
-                                            shape = RoundedCornerShape(50.dp),
-                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(50.dp))
-                                                .clickable {
-                                                    val current = cashReceivedText.toDoubleOrNull() ?: 0.0
-                                                    cashReceivedText = (current + amount).toInt().toString()
-                                                }
+                                        CashQuickAddChip(
+                                            label = "+$amount",
+                                            modifier = Modifier.weight(1f)
                                         ) {
-                                            Text(
-                                                text = "+$amount",
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
+                                            val current = cashReceivedText.toDoubleOrNull() ?: 0.0
+                                            cashReceivedText = (current + amount).toInt().toString()
                                         }
                                     }
                                 }
-                                // แถว 2: +100  +500  +1000  [ล้าง]
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Spacer(modifier = Modifier.width(44.dp))
+                                    Spacer(modifier = Modifier.width(32.dp))
                                     listOf(100, 500, 1000).forEach { amount ->
-                                        Surface(
-                                            shape = RoundedCornerShape(50.dp),
-                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(50.dp))
-                                                .clickable {
-                                                    val current = cashReceivedText.toDoubleOrNull() ?: 0.0
-                                                    cashReceivedText = (current + amount).toInt().toString()
-                                                }
+                                        CashQuickAddChip(
+                                            label = "+$amount",
+                                            modifier = Modifier.weight(1f)
                                         ) {
-                                            Text(
-                                                text = "+$amount",
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
+                                            val current = cashReceivedText.toDoubleOrNull() ?: 0.0
+                                            cashReceivedText = (current + amount).toInt().toString()
                                         }
                                     }
-                                    // ปุ่มล้าง — pill สีแดงอ่อน
                                     Surface(
-                                        shape = RoundedCornerShape(50.dp),
-                                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = colors.surface,
+                                        border = BorderStroke(1.dp, colors.loss.copy(alpha = 0.4f)),
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(50.dp))
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
                                             .clickable { cashReceivedText = "" }
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(vertical = 8.dp)
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Close,
-                                                contentDescription = "ล้าง",
-                                                modifier = Modifier.size(14.dp),
-                                                tint = MaterialTheme.colorScheme.error
-                                            )
                                             Text(
                                                 text = "ล้าง",
                                                 style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.error
+                                                fontWeight = FontWeight.Medium,
+                                                color = colors.loss
                                             )
                                         }
                                     }
                                 }
                             }
 
-                            // ผลการคำนวณและปุ่มยืนยัน
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -631,15 +646,15 @@ fun QuickEntryBottomSheet(
                             ) {
                                 Text(
                                     text = if (cashTip > 0.0) {
-                                        "🎉 ได้ทิป: +฿${cashTip.toInt()} ($cashReceivedText - $grabCollectText)"
+                                        "ทิป ${FormatUtils.formatWholeOrDecimalBaht(cashTip)}"
                                     } else if (receivedAmount > 0.0 && collectAmount > 0.0) {
-                                        "จ่ายพอดี / ไม่มีทิป"
+                                        "จ่ายพอดี ไม่มีทิป"
                                     } else {
                                         "ระบุยอดเพื่อคำนวณทิป"
                                     },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (cashTip > 0.0) GrabGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = MaterialTheme.typography.bodySmall.tabular,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (cashTip > 0.0) colors.profit else colors.textMuted
                                 )
 
                                 Button(
@@ -651,14 +666,17 @@ fun QuickEntryBottomSheet(
                                     },
                                     enabled = cashTip > 0.0,
                                     shape = RoundedCornerShape(8.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = GrabGreen),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colors.profit,
+                                        contentColor = colors.onProfit
+                                    ),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    modifier = Modifier.height(34.dp)
+                                    modifier = Modifier.height(32.dp)
                                 ) {
                                     Text(
                                         text = "ใช้ทิปนี้",
                                         style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Medium
                                     )
                                 }
                             }
@@ -669,82 +687,83 @@ fun QuickEntryBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // การ์ดพรีวิวผลลัพธ์คำนวณสด (Live Calculation Preview Card)
-            Card(
+            // การ์ดพรีวิวผลลัพธ์คำนวณสด
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .animateContentSize(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                    .animateContentSize(tween(AppMotion.MediumMs, easing = AppMotion.EaseOut)),
+                shape = RoundedCornerShape(12.dp),
+                color = colors.surfaceRaised,
+                border = BorderStroke(1.dp, colors.hairline)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "💡 ผลคำนวณสดรอบนี้",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
+                            text = if (liveCalc.netProfit < 0.0) "ขาดทุนสุทธิ" else "กำไรสุทธิรอบนี้",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
                         )
-                        AnimatedContent(
-                            targetState = liveCalc.netProfit,
-                            transitionSpec = {
-                                (slideInVertically(tween(200)) { -it / 3 } + fadeIn(tween(200))) togetherWith
-                                (slideOutVertically(tween(180)) { it / 3 } + fadeOut(tween(150)))
-                            },
-                            label = "LiveCalcNetProfitAnim"
-                        ) { profit ->
-                            val isNegative = profit < 0.0
-                            val profitColor = if (isNegative) MaterialTheme.colorScheme.error else GrabGreen
-                            val profitText = if (isNegative) {
-                                String.format(Locale.US, "ขาดทุนสุทธิ: -฿%.2f", kotlin.math.abs(profit))
-                            } else {
-                                String.format(Locale.US, "กำไรสุทธิ: +฿%.2f", profit)
-                            }
-                            Text(
-                                text = profitText,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = profitColor
-                            )
+                        val profitColor = when {
+                            liveCalc.netProfit < 0.0 -> colors.loss
+                            liveCalc.netProfit > 0.0 -> colors.profit
+                            else -> colors.textPrimary
                         }
+                        Text(
+                            text = FormatUtils.formatSignedBaht(liveCalc.netProfit),
+                            style = MaterialTheme.typography.titleMedium.tabular,
+                            fontWeight = FontWeight.SemiBold,
+                            color = profitColor
+                        )
                     }
-
-                    Spacer(modifier = Modifier.height(6.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "• กินน้ำมันจริง: ${String.format(Locale.US, "%.1f", liveCalc.effectiveKmL)} km/L",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "กินจริง ${String.format(Locale.US, "%.1f", liveCalc.effectiveKmL)} km/L",
+                            style = MaterialTheme.typography.labelSmall.tabular,
+                            color = colors.textMuted
                         )
                         Text(
-                            text = "• ค่าน้ำมัน: ฿${String.format(Locale.US, "%.2f", liveCalc.totalFuelCost)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = CostOrange,
-                            fontWeight = FontWeight.Medium
+                            text = "ค่าน้ำมัน ${FormatUtils.formatBaht(liveCalc.totalFuelCost)}",
+                            style = MaterialTheme.typography.labelSmall.tabular,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.cost
                         )
                     }
 
                     if (liveCalc.estimatedIdleMinutes > 0) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "• จอดติดไฟแดง/รอ: ~ ${liveCalc.estimatedIdleMinutes} นาที (ใช้น้ำมันเดินเบา ${String.format(Locale.US, "%.2f", liveCalc.idleFuelLiters)} ลิตร)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = IdleAmber
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Schedule,
+                                contentDescription = null,
+                                tint = colors.idle,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "จอดนิ่ง/รอ ~${liveCalc.estimatedIdleMinutes} นาที (${String.format(Locale.US, "%.2f", liveCalc.idleFuelLiters)} ลิตร)",
+                                style = MaterialTheme.typography.labelSmall.tabular,
+                                color = colors.idle
+                            )
+                        }
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // ปุ่มบันทึกใหญ่ กว้างเต็มจอ กดง่ายด้วยนิ้วโป้ง
+            // ปุ่มบันทึกหลัก
             Button(
                 onClick = {
                     if (isInputValid) {
@@ -756,28 +775,86 @@ fun QuickEntryBottomSheet(
                 enabled = isInputValid,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(16.dp),
+                    .height(52.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GrabGreen,
-                    contentColor = Color.White
+                    containerColor = colors.profit,
+                    contentColor = colors.onProfit
                 )
             ) {
-                Icon(Icons.Default.Check, contentDescription = null)
+                Icon(
+                    imageVector = Icons.Outlined.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
                 Spacer(modifier = Modifier.width(8.dp))
-                val isToday = DateUtils.isToday(selectedDateString)
                 val isDeadhead = fare == 0.0 && fareText.isNotBlank()
-                val btnText = if (isDeadhead) {
-                    if (isToday) "บันทึกรอบตีรถเปล่า" else "บันทึกรอบตีรถเปล่า (${DateUtils.formatThaiDateShort(selectedDateString)})"
-                } else {
-                    if (isToday) "บันทึกรอบนี้ทันที" else "บันทึกรอบ (${DateUtils.formatThaiDateShort(selectedDateString)})"
+                val btnText = when {
+                    isDeadhead && dateIsToday -> "บันทึกรอบตีรถเปล่า"
+                    isDeadhead -> "บันทึกรอบตีรถเปล่า (${DateUtils.formatThaiDateShort(selectedDateString)})"
+                    dateIsToday -> "บันทึกรอบวิ่ง"
+                    else -> "บันทึกรอบ (${DateUtils.formatThaiDateShort(selectedDateString)})"
                 }
                 Text(
                     text = btnText,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun StepMiniButton(
+    label: String,
+    onClick: () -> Unit
+) {
+    val colors = DriverTheme.colors
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = colors.surfaceRaised,
+        border = BorderStroke(1.dp, colors.hairline),
+        modifier = Modifier
+            .size(24.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .clickable { onClick() }
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.textPrimary
+            )
+        }
+    }
+}
+
+@Composable
+private fun CashQuickAddChip(
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val colors = DriverTheme.colors
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.hairline),
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable { onClick() }
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(vertical = 8.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.tabular,
+                fontWeight = FontWeight.Medium,
+                color = colors.textPrimary
+            )
         }
     }
 }

@@ -6,6 +6,7 @@ import com.grabdriver.driverprofit.data.local.entity.DailyFuelSettingEntity
 import com.grabdriver.driverprofit.data.local.entity.TripRecordEntity
 import com.grabdriver.driverprofit.data.local.entity.VehicleProfileEntity
 import com.grabdriver.driverprofit.domain.model.DailySummary
+import com.grabdriver.driverprofit.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +30,16 @@ class TripRepositoryImpl(
     override suspend fun setIdleCalculationEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("KEY_IDLE_CALCULATION_ENABLED", enabled).apply()
         _isIdleCalculationEnabled.value = enabled
+    }
+
+    private val _themeMode = MutableStateFlow(
+        ThemeMode.fromStorageKey(prefs.getString("KEY_THEME_MODE", ThemeMode.SYSTEM.storageKey))
+    )
+    override val themeMode: Flow<ThemeMode> = _themeMode.asStateFlow()
+
+    override suspend fun setThemeMode(mode: ThemeMode) {
+        prefs.edit().putString("KEY_THEME_MODE", mode.storageKey).apply()
+        _themeMode.value = mode
     }
 
     override fun getTripsForDate(dateString: String): Flow<List<TripRecordEntity>> {

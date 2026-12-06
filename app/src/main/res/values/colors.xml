@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash_background">#0B131E</color>
-    <color name="brand_green">#00B14F</color>
-    <color name="brand_green_neon">#00E676</color>
-    <color name="dark_background">#0F172A</color>
-    <color name="surface_dark">#1E293B</color>
+    <color name="splash_background">#FAFAFA</color>
+    <color name="status_bar_bg">#FAFAFA</color>
+    <color name="nav_bar_bg">#FFFFFF</color>
+    <color name="brand_green">#15803D</color>
+    <color name="brand_green_dark">#4CC38A</color>
+    <color name="dark_background">#141415</color>
+    <color name="surface_dark">#19191B</color>
 </resources>

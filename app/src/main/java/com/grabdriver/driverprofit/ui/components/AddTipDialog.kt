@@ -1,12 +1,13 @@
 package com.grabdriver.driverprofit.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CardGiftcard
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,7 +17,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.grabdriver.driverprofit.data.local.entity.TripRecordEntity
-import com.grabdriver.driverprofit.ui.theme.GrabGreen
+import com.grabdriver.driverprofit.ui.theme.DriverTheme
+import com.grabdriver.driverprofit.ui.theme.tabular
+import com.grabdriver.driverprofit.util.FormatUtils
 import java.util.Locale
 
 @Composable
@@ -26,43 +29,46 @@ fun AddTipDialog(
     onDismiss: () -> Unit,
     onSaveTip: (newTip: Double) -> Unit
 ) {
+    val colors = DriverTheme.colors
     var tipInputText by remember {
         mutableStateOf(if (trip.tip > 0) String.format(Locale.US, "%.0f", trip.tip) else "")
     }
-
     val currentTip = tipInputText.toDoubleOrNull() ?: 0.0
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        shape = RoundedCornerShape(16.dp),
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.CardGiftcard,
+                    imageVector = Icons.Outlined.Payments,
                     contentDescription = null,
-                    tint = GrabGreen
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(20.dp)
                 )
                 Text(
-                    text = "เพิ่มทิปย้อนหลัง (รอบ #$tripNumber)",
+                    text = if (tripNumber > 0) "เพิ่มทิปรอบ #$tripNumber" else "เพิ่มทิปรอบนี้",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    color = colors.textPrimary
                 )
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "กรณีลูกค้ากดให้ทิปผ่านแอปตามหลัง หรือให้เงินสดเพิ่มหลังจากจบรอบแล้ว:",
+                    text = "บันทึกทิปเพิ่มเติมจากลูกค้า (ผ่านแอปหรือเงินสด)",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colors.textSecondary
                 )
 
-                // ข้อมูลรอบ
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    color = colors.surfaceRaised,
+                    border = BorderStroke(1.dp, colors.hairline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -70,37 +76,41 @@ fun AddTipDialog(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "ค่ารอบ: ฿${String.format(Locale.US, "%.0f", trip.fare)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
+                            text = "ค่ารอบ ${FormatUtils.formatWholeOrDecimalBaht(trip.fare)}",
+                            style = MaterialTheme.typography.bodyMedium.tabular,
+                            color = colors.textPrimary
                         )
                         Text(
-                            text = if (trip.tip > 0) "ทิปเดิม: ฿${String.format(Locale.US, "%.0f", trip.tip)}" else "ยังไม่มีทิป",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (trip.tip > 0) GrabGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Bold
+                            text = if (trip.tip > 0) {
+                                "ทิปเดิม ${FormatUtils.formatWholeOrDecimalBaht(trip.tip)}"
+                            } else {
+                                "ยังไม่มีทิป"
+                            },
+                            style = MaterialTheme.typography.bodyMedium.tabular,
+                            fontWeight = FontWeight.Medium,
+                            color = if (trip.tip > 0) colors.profit else colors.textMuted
                         )
                     }
                 }
 
-                // ปุ่มลัดทิปยอดนิยมใน Grab (กดสะสมยอดได้)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "เลือกยอดทิปที่ลูกค้ากดให้ (กดสะสมได้):",
+                        text = "กดบวกยอดทิปด่วน",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.textMuted
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(1, 5, 10, 20, 50).forEach { amount ->
                             Surface(
-                                shape = RoundedCornerShape(50.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                shape = RoundedCornerShape(8.dp),
+                                color = colors.surfaceRaised,
+                                border = BorderStroke(1.dp, colors.hairline),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(50.dp))
+                                    .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         val current = tipInputText.toDoubleOrNull() ?: 0.0
                                         tipInputText = (current + amount).toInt().toString()
@@ -108,13 +118,13 @@ fun AddTipDialog(
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(vertical = 6.dp)
+                                    modifier = Modifier.padding(vertical = 8.dp)
                                 ) {
                                     Text(
                                         text = "+$amount",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        style = MaterialTheme.typography.labelMedium.tabular,
+                                        fontWeight = FontWeight.Medium,
+                                        color = colors.textPrimary
                                     )
                                 }
                             }
@@ -122,18 +132,21 @@ fun AddTipDialog(
                     }
                 }
 
-                // หรือกรอกตัวเลขทิปเอง (แตะแล้วไฮไลต์ทั้งหมด)
                 AutoSelectTextField(
                     value = tipInputText,
                     onValueChange = { tipInputText = it },
-                    label = { Text("ระบุยอดทิป (บาท)") },
-                    placeholder = { Text("เช่น 25") },
+                    label = { Text("ยอดทิป (บาท)") },
+                    placeholder = { Text("เช่น 20") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     trailingIcon = {
                         if (tipInputText.isNotEmpty()) {
                             IconButton(onClick = { tipInputText = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "ล้าง", modifier = Modifier.size(16.dp))
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "ล้าง",
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     },
@@ -141,11 +154,12 @@ fun AddTipDialog(
                 )
 
                 if (currentTip > 0.0) {
+                    val newProfit = (trip.fare + currentTip) - trip.fuelCost
                     Text(
-                        text = "กำไรสุทธิรอบนี้จะเพิ่มเป็น ฿${String.format(Locale.US, "%.2f", (trip.fare + currentTip) - trip.fuelCost)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = GrabGreen,
-                        fontWeight = FontWeight.Bold
+                        text = "กำไรสุทธิใหม่ ${FormatUtils.formatSignedBaht(newProfit)}",
+                        style = MaterialTheme.typography.bodySmall.tabular,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.profit
                     )
                 }
             }
@@ -156,16 +170,19 @@ fun AddTipDialog(
                     onSaveTip(currentTip)
                     onDismiss()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = GrabGreen)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.profit,
+                    contentColor = colors.onProfit
+                ),
+                shape = RoundedCornerShape(10.dp)
             ) {
-                Text("บันทึกทิป")
+                Text("บันทึกทิป", fontWeight = FontWeight.Medium)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("ยกเลิก")
+                Text("ยกเลิก", color = colors.textSecondary)
             }
-        },
-        shape = RoundedCornerShape(20.dp)
+        }
     )
 }

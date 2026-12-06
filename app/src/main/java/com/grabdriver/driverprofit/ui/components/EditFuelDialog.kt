@@ -3,13 +3,16 @@ package com.grabdriver.driverprofit.ui.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LocalGasStation
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.grabdriver.driverprofit.ui.theme.GrabGreen
+import com.grabdriver.driverprofit.ui.theme.DriverTheme
 import java.util.Locale
 
 @Composable
@@ -18,25 +21,40 @@ fun EditFuelDialog(
     onDismiss: () -> Unit,
     onSavePrice: (Double) -> Unit
 ) {
+    val colors = DriverTheme.colors
     var priceText by remember { mutableStateOf(String.format(Locale.US, "%.2f", currentPrice)) }
+    val parsedPrice = priceText.toDoubleOrNull()
+    val isValid = parsedPrice != null && parsedPrice > 0.0
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        shape = RoundedCornerShape(16.dp),
         title = {
-            Text(
-                text = "⛽ ปรับราคาน้ำมันวันนี้",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.LocalGasStation,
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = "ราคาน้ำมันวันนี้",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.textPrimary
+                )
+            }
         },
         text = {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "ระบุราคาน้ำมันต่อลิตรที่เติมในวันนี้ เพื่อใช้คำนวณต้นทุนรอบวิ่งทั้งหมด:",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "ระบุราคาน้ำมันต่อลิตรเพื่อใช้คำนวณต้นทุนทุกรอบของวันนี้",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
                 )
-                Spacer(modifier = Modifier.height(16.dp))
                 AutoSelectTextField(
                     value = priceText,
                     onValueChange = { priceText = it },
@@ -50,22 +68,25 @@ fun EditFuelDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val price = priceText.toDoubleOrNull()
-                    if (price != null && price > 0.0) {
-                        onSavePrice(price)
+                    if (isValid && parsedPrice != null) {
+                        onSavePrice(parsedPrice)
                         onDismiss()
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = GrabGreen)
+                enabled = isValid,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.profit,
+                    contentColor = colors.onProfit
+                ),
+                shape = RoundedCornerShape(10.dp)
             ) {
-                Text("บันทึกราคา")
+                Text("บันทึกราคา", fontWeight = FontWeight.Medium)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("ยกเลิก")
+                Text("ยกเลิก", color = colors.textSecondary)
             }
-        },
-        shape = RoundedCornerShape(20.dp)
+        }
     )
 }

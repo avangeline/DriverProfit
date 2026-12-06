@@ -1,0 +1,35 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+
+    <!-- Road shoulder baseline (Dark) -->
+    <path
+        android:pathData="M82.7,208.0 C133.3,208.0 149.3,162.7 208.0,157.3"
+        android:strokeColor="#36363B"
+        android:strokeWidth="15.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Rising profit route (Dark Emerald) -->
+    <path
+        android:pathData="M77.3,176.0 C122.7,176.0 136.0,128.0 202.7,85.3"
+        android:strokeColor="#4CC38A"
+        android:strokeWidth="18.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Arrow chevron at peak (Dark Ink) -->
+    <path
+        android:pathData="M172.0,81.3 L206.7,81.3 L206.7,116.0"
+        android:strokeColor="#EDEDED"
+        android:strokeWidth="16.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Trip origin dot (Dark Ink) -->
+    <path
+        android:pathData="M77.3,163.2 A12.8,12.8 0 1,0 77.3,188.8 A12.8,12.8 0 1,0 77.3,163.2 Z"
+        android:fillColor="#EDEDED" />
+</vector>

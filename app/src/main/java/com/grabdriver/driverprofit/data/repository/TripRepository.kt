@@ -4,6 +4,7 @@ import com.grabdriver.driverprofit.data.local.entity.DailyFuelSettingEntity
 import com.grabdriver.driverprofit.data.local.entity.TripRecordEntity
 import com.grabdriver.driverprofit.data.local.entity.VehicleProfileEntity
 import com.grabdriver.driverprofit.domain.model.DailySummary
+import com.grabdriver.driverprofit.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 
 interface TripRepository {
@@ -36,4 +37,7 @@ interface TripRepository {
 
     val isIdleCalculationEnabled: Flow<Boolean>
     suspend fun setIdleCalculationEnabled(enabled: Boolean)
+
+    val themeMode: Flow<ThemeMode>
+    suspend fun setThemeMode(mode: ThemeMode)
 }

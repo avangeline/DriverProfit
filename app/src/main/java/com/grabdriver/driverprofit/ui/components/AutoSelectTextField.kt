@@ -1,13 +1,18 @@
 package com.grabdriver.driverprofit.ui.components
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import com.grabdriver.driverprofit.ui.theme.DriverTheme
 
 /**
  * OutlinedTextField ที่ไฮไลต์เลือกข้อความทั้งหมด (Select-All) อัตโนมัติเมื่อแตะหรือโฟกัส
@@ -27,8 +32,10 @@ fun AutoSelectTextField(
     singleLine: Boolean = true,
     isError: Boolean = false,
     enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(10.dp),
     onBlur: (() -> Unit)? = null
 ) {
+    val colors = DriverTheme.colors
     var textFieldValue by remember {
         mutableStateOf(
             TextFieldValue(
@@ -96,6 +103,14 @@ fun AutoSelectTextField(
         keyboardActions = keyboardActions,
         singleLine = singleLine,
         isError = isError,
-        enabled = enabled
+        enabled = enabled,
+        shape = shape,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = colors.profit,
+            unfocusedBorderColor = colors.hairline,
+            focusedLabelColor = colors.profit,
+            unfocusedLabelColor = colors.textSecondary,
+            cursorColor = colors.profit
+        )
     )
 }
