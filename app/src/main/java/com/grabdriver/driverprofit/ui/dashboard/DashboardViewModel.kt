@@ -1,7 +1,14 @@
 package com.grabdriver.driverprofit.ui.dashboard
 
+import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -15,13 +22,20 @@ import com.grabdriver.driverprofit.domain.model.TripFilter
 import com.grabdriver.driverprofit.domain.usecase.CalculateTripUseCase
 import com.grabdriver.driverprofit.domain.usecase.ExportTripsToCsvUseCase
 import com.grabdriver.driverprofit.util.DateUtils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Date
 import java.util.Locale
+
+data class SavedCsvResult(
+    val fileName: String,
+    val uri: Uri
+)
 
 class DashboardViewModel(
     private val repository: TripRepository
@@ -321,18 +335,133 @@ class DashboardViewModel(
         }
     }
 
+    fun exportFileNameForSelectedDate(): String {
+        return "DriverProfit_Report_${_selectedDateString.value}.csv"
+    }
+
+    private suspend fun buildCsvReportForSelectedDate(): Pair<String, String>? {
+        val date = _selectedDateString.value
+        val allTrips = repository.getTripsForDateDirect(date)
+        if (allTrips.isEmpty()) return null
+        return exportFileNameForSelectedDate() to exportTripsToCsvUseCase(allTrips)
+    }
+
+    private fun resolveDisplayName(context: Context, uri: Uri, fallback: String): String {
+        return try {
+            context.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) cursor.getString(idx) else null
+                } else null
+            } ?: fallback
+        } catch (_: Exception) {
+            fallback
+        }
+    }
+
+    fun saveCsvToDownloads(context: Context, onResult: (Result<SavedCsvResult>) -> Unit) {
+        viewModelScope.launch {
+            val report = buildCsvReportForSelectedDate() ?: return@launch
+            val (fileName, csvContent) = report
+
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                        error("MediaStore.Downloads requires Android 10+")
+                    }
+                    val resolver = context.contentResolver
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                        put(MediaStore.Downloads.MIME_TYPE, "text/csv")
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+
+                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: error("ไม่สามารถสร้างไฟล์ในโฟลเดอร์ Download ได้")
+
+                    try {
+                        val stream = resolver.openOutputStream(uri)
+                            ?: error("ไม่สามารถเปิดไฟล์เพื่อบันทึกได้")
+                        stream.use { output ->
+                            output.write(csvContent.toByteArray(Charsets.UTF_8))
+                            output.flush()
+                        }
+                        values.clear()
+                        values.put(MediaStore.Downloads.IS_PENDING, 0)
+                        resolver.update(uri, values, null, null)
+                        SavedCsvResult(
+                            fileName = resolveDisplayName(context, uri, fileName),
+                            uri = uri
+                        )
+                    } catch (e: Exception) {
+                        resolver.delete(uri, null, null)
+                        throw e
+                    }
+                }
+            }
+            onResult(result)
+        }
+    }
+
+    fun writeCsvToUri(context: Context, uri: Uri, onResult: (Result<SavedCsvResult>) -> Unit) {
+        viewModelScope.launch {
+            val report = buildCsvReportForSelectedDate() ?: return@launch
+            val (fileName, csvContent) = report
+
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val stream = context.contentResolver.openOutputStream(uri)
+                        ?: error("ไม่สามารถเปิดไฟล์เพื่อบันทึกได้")
+                    stream.use { output ->
+                        output.write(csvContent.toByteArray(Charsets.UTF_8))
+                        output.flush()
+                    }
+                    SavedCsvResult(
+                        fileName = resolveDisplayName(context, uri, fileName),
+                        uri = uri
+                    )
+                }
+            }
+            onResult(result)
+        }
+    }
+
+    fun openCsvUri(context: Context, uri: Uri): Boolean {
+        val mimeTypes = listOf("text/csv", "text/comma-separated-values", "text/plain")
+        for (mime in mimeTypes) {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            try {
+                context.startActivity(intent)
+                return true
+            } catch (_: ActivityNotFoundException) {
+                // ลอง MIME ถัดไป
+            }
+        }
+        return false
+    }
+
     fun exportCsvAndShare(context: Context) {
         viewModelScope.launch {
             val date = _selectedDateString.value
-            val allTrips = repository.getTripsForDateDirect(date)
-            if (allTrips.isEmpty()) return@launch
+            val report = buildCsvReportForSelectedDate() ?: return@launch
+            val (fileName, csvContent) = report
 
-            val csvContent = exportTripsToCsvUseCase(allTrips)
-            val fileName = "DriverProfit_Report_$date.csv"
-            val file = File(context.cacheDir, fileName)
-
-            FileOutputStream(file).use { fos ->
-                fos.write(csvContent.toByteArray(Charsets.UTF_8))
+            val file = withContext(Dispatchers.IO) {
+                val target = File(context.cacheDir, fileName)
+                FileOutputStream(target).use { fos ->
+                    fos.write(csvContent.toByteArray(Charsets.UTF_8))
+                }
+                target
             }
 
             val fileUri = FileProvider.getUriForFile(

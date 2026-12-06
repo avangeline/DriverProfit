@@ -35,9 +35,9 @@ class TripFilterTest {
 
     @Test
     fun `TripFilter display names are correct`() {
-        assertEquals("เฉพาะรอบวิ่งที่ได้เงิน", TripFilter.PAID_ONLY.displayName)
+        assertEquals("รอบปกติ", TripFilter.PAID_ONLY.displayName)
         assertEquals("ทั้งหมด", TripFilter.ALL.displayName)
-        assertEquals("รอบตีรถเปล่า", TripFilter.DEADHEAD.displayName)
+        assertEquals("รอบเปล่า", TripFilter.DEADHEAD.displayName)
     }
 
     @Test

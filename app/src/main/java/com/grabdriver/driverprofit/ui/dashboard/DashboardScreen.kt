@@ -1,6 +1,9 @@
 package com.grabdriver.driverprofit.ui.dashboard
 
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -65,9 +68,51 @@ fun DashboardScreen(
     var showEditFuelDialog by remember { mutableStateOf(false) }
     var showVehicleDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var showExportOptionsDialog by remember { mutableStateOf(false) }
     var tripForAddTip by remember { mutableStateOf<TripRecordEntity?>(null) }
     var tripForDetailId by remember { mutableStateOf<Long?>(null) }
     var lastDetailTrip by remember { mutableStateOf<TripRecordEntity?>(null) }
+
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    fun handleCsvSaveResult(result: Result<SavedCsvResult>) {
+        result.onSuccess { saved ->
+            coroutineScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val action = snackbarHostState.showSnackbar(
+                    message = "บันทึก ${saved.fileName} ลง Download แล้ว",
+                    actionLabel = "เปิดไฟล์",
+                    duration = SnackbarDuration.Long
+                )
+                if (action == SnackbarResult.ActionPerformed) {
+                    val opened = viewModel.openCsvUri(context, saved.uri)
+                    if (!opened) {
+                        Toast.makeText(
+                            context,
+                            "ไม่พบแอปสำหรับเปิดไฟล์ .csv",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+        }.onFailure { error ->
+            Toast.makeText(
+                context,
+                error.message ?: "บันทึกไฟล์ไม่สำเร็จ",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    val createCsvDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.writeCsvToUri(context, uri, ::handleCsvSaveResult)
+        }
+    }
 
     val currentDetailTrip = trips.firstOrNull { it.id == tripForDetailId }
     LaunchedEffect(currentDetailTrip) {
@@ -75,9 +120,6 @@ fun DashboardScreen(
             lastDetailTrip = currentDetailTrip
         }
     }
-
-    val listState = rememberLazyListState()
-    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(selectedDateString) {
         listState.scrollToItem(0)
@@ -137,6 +179,17 @@ fun DashboardScreen(
             Scaffold(
                 modifier = modifier.fillMaxSize(),
                 containerColor = colors.background,
+                snackbarHost = {
+                    SnackbarHost(hostState = snackbarHostState) { data ->
+                        Snackbar(
+                            snackbarData = data,
+                            containerColor = colors.surfaceRaised,
+                            contentColor = colors.textPrimary,
+                            actionColor = colors.profit,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                },
                 bottomBar = {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -348,7 +401,7 @@ fun DashboardScreen(
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 } else {
-                                    viewModel.exportCsvAndShare(context)
+                                    showExportOptionsDialog = true
                                 }
                             }
                         )
@@ -685,6 +738,22 @@ fun DashboardScreen(
             onOpenVehicleSettings = { showVehicleDialog = true },
             onOpenFuelSettings = { showEditFuelDialog = true },
             onDismiss = { showSettingsDialog = false }
+        )
+    }
+
+    if (showExportOptionsDialog) {
+        ExportOptionsDialog(
+            dateString = selectedDateString,
+            tripsCount = trips.size,
+            onSaveToDownloads = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    viewModel.saveCsvToDownloads(context, ::handleCsvSaveResult)
+                } else {
+                    createCsvDocumentLauncher.launch(viewModel.exportFileNameForSelectedDate())
+                }
+            },
+            onShareCsv = { viewModel.exportCsvAndShare(context) },
+            onDismiss = { showExportOptionsDialog = false }
         )
     }
 }
