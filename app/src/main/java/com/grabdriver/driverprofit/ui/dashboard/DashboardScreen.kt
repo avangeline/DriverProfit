@@ -179,15 +179,45 @@ fun DashboardScreen(
             Scaffold(
                 modifier = modifier.fillMaxSize(),
                 containerColor = colors.background,
-                snackbarHost = {
+                    snackbarHost = {
                     SnackbarHost(hostState = snackbarHostState) { data ->
-                        Snackbar(
-                            snackbarData = data,
-                            containerColor = colors.surfaceRaised,
-                            contentColor = colors.textPrimary,
-                            actionColor = colors.profit,
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                        Surface(
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = colors.surfaceRaised,
+                            border = BorderStroke(1.dp, colors.hairline),
+                            shadowElevation = 0.dp
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = data.visuals.message,
+                                    style = MaterialTheme.typography.bodySmall.tabular,
+                                    color = colors.textPrimary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                data.visuals.actionLabel?.let { label ->
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.profit,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { data.performAction() }
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 },
                 bottomBar = {
@@ -391,6 +421,7 @@ fun DashboardScreen(
                         DailyFuelBanner(
                             selectedVehicle = selectedVehicle,
                             fuelPrice = fuelPrice,
+                            hasTrips = trips.isNotEmpty(),
                             onVehicleClick = { showVehicleDialog = true },
                             onFuelPriceClick = { showEditFuelDialog = true },
                             onExportClick = {
@@ -745,6 +776,7 @@ fun DashboardScreen(
         ExportOptionsDialog(
             dateString = selectedDateString,
             tripsCount = trips.size,
+            netProfit = dailySummary.totalNetProfit,
             onSaveToDownloads = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     viewModel.saveCsvToDownloads(context, ::handleCsvSaveResult)

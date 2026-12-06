@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.LocalGasStation
 import androidx.compose.material.icons.outlined.TwoWheeler
 import androidx.compose.material3.*
@@ -26,6 +26,7 @@ import com.grabdriver.driverprofit.util.FormatUtils
 fun DailyFuelBanner(
     selectedVehicle: VehicleProfileEntity?,
     fuelPrice: Double,
+    hasTrips: Boolean = true,
     onVehicleClick: () -> Unit,
     onFuelPriceClick: () -> Unit,
     onExportClick: () -> Unit,
@@ -109,15 +110,18 @@ fun DailyFuelBanner(
                 color = colors.hairline
             )
 
-            // Export CSV
-            IconButton(
-                onClick = onExportClick,
-                modifier = Modifier.size(40.dp)
+            // Export CSV (nested 8dp corner radius matching 12dp card - 4dp padding)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(width = 40.dp, height = 36.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onExportClick() }
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.FileDownload,
+                    imageVector = Icons.Outlined.IosShare,
                     contentDescription = "ส่งออก CSV",
-                    tint = colors.textSecondary,
+                    tint = if (hasTrips) colors.textSecondary else colors.textMuted.copy(alpha = 0.4f),
                     modifier = Modifier.size(18.dp)
                 )
             }

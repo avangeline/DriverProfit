@@ -1,179 +1,198 @@
 package com.grabdriver.driverprofit.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.grabdriver.driverprofit.ui.theme.DriverTheme
 import com.grabdriver.driverprofit.ui.theme.tabular
 import com.grabdriver.driverprofit.util.DateUtils
+import com.grabdriver.driverprofit.util.FormatUtils
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExportOptionsDialog(
     dateString: String,
     tripsCount: Int,
+    netProfit: Double = 0.0,
     onSaveToDownloads: () -> Unit,
     onShareCsv: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = DriverTheme.colors
     val fileName = "DriverProfit_Report_$dateString.csv"
+    val profitColor = when {
+        netProfit > 0.0 -> colors.profit
+        netProfit < 0.0 -> colors.loss
+        else -> colors.textPrimary
+    }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.surface,
-        shape = RoundedCornerShape(16.dp),
-        title = {
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                color = colors.textMuted.copy(alpha = 0.35f)
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp)
+        ) {
+            // Header — quiet title + tabular date/count meta
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.FileDownload,
-                    contentDescription = null,
-                    tint = colors.profit,
-                    modifier = Modifier.size(20.dp)
-                )
                 Text(
-                    text = "ส่งออกรายงาน CSV",
+                    text = "ส่งออกบันทึกการวิ่ง",
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.textPrimary
                 )
+                Text(
+                    text = "${DateUtils.formatThaiDateShort(dateString)} • $tripsCount รอบ",
+                    style = MaterialTheme.typography.bodySmall.tabular,
+                    color = colors.textMuted
+                )
             }
-        },
-        text = {
-            Column(
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Ledger file summary strip (Moment)
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                color = colors.surfaceRaised,
+                border = BorderStroke(1.dp, colors.hairline)
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    color = colors.surfaceRaised,
-                    border = BorderStroke(1.dp, colors.hairline)
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${DateUtils.formatThaiDateShort(dateString)} • $tripsCount รอบ",
-                            style = MaterialTheme.typography.labelMedium.tabular,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.textPrimary
+                            text = "กำไรสุทธิในไฟล์",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
                         )
                         Text(
+                            text = FormatUtils.formatSignedBaht(netProfit),
+                            style = MaterialTheme.typography.titleMedium.tabular,
+                            fontWeight = FontWeight.SemiBold,
+                            color = profitColor
+                        )
+                    }
+
+                    HorizontalDivider(color = colors.hairline)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
                             text = fileName,
+                            style = MaterialTheme.typography.labelMedium.tabular,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "UTF-8 CSV",
                             style = MaterialTheme.typography.labelSmall.tabular,
                             color = colors.textMuted
                         )
                     }
                 }
+            }
 
-                ExportOptionRow(
-                    icon = Icons.Outlined.Download,
-                    title = "บันทึกลงโฟลเดอร์ Download",
-                    subtitle = "เก็บไฟล์ .csv ไว้ในเครื่องโดยตรง",
-                    highlight = true,
-                    onClick = {
-                        onDismiss()
-                        onSaveToDownloads()
-                    }
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Primary action — บันทึกลงโฟลเดอร์ Download
+            Button(
+                onClick = {
+                    onDismiss()
+                    onSaveToDownloads()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.profit,
+                    contentColor = colors.onProfit
+                ),
+                elevation = ButtonDefaults.buttonElevation(
+                    defaultElevation = 0.dp,
+                    pressedElevation = 0.dp
                 )
-
-                ExportOptionRow(
-                    icon = Icons.Outlined.Share,
-                    title = "แชร์ไปยังแอปอื่น",
-                    subtitle = "ส่งต่อผ่าน LINE, Drive หรืออีเมล",
-                    highlight = false,
-                    onClick = {
-                        onDismiss()
-                        onShareCsv()
-                    }
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "ดาวน์โหลด",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Secondary action — แชร์
+            OutlinedButton(
+                onClick = {
+                    onDismiss()
+                    onShareCsv()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, colors.hairline),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = colors.surfaceRaised,
+                    contentColor = colors.textPrimary
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Share,
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "ปิด",
-                    color = colors.textSecondary,
+                    text = "แชร์",
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
             }
-        }
-    )
-}
-
-@Composable
-private fun ExportOptionRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    highlight: Boolean,
-    onClick: () -> Unit
-) {
-    val colors = DriverTheme.colors
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surfaceRaised,
-        border = BorderStroke(1.dp, if (highlight) colors.profit.copy(alpha = 0.5f) else colors.hairline),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onClick() }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (highlight) colors.profit else colors.textSecondary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.textPrimary
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textMuted
-                    )
-                }
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = colors.textMuted,
-                modifier = Modifier.size(18.dp)
-            )
         }
     }
 }

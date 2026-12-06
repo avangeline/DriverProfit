@@ -92,6 +92,7 @@ class QuickEntryAndExportUiTest {
                 ExportOptionsDialog(
                     dateString = "2026-12-06",
                     tripsCount = 5,
+                    netProfit = 420.50,
                     onSaveToDownloads = { saveClicked = true },
                     onShareCsv = { shareClicked = true },
                     onDismiss = { mode++ }
@@ -99,13 +100,13 @@ class QuickEntryAndExportUiTest {
             }
         }
 
-        composeTestRule.onNodeWithText("ส่งออกรายงาน CSV").assertIsDisplayed()
+        composeTestRule.onNodeWithText("ส่งออกบันทึกการวิ่ง").assertIsDisplayed()
         composeTestRule.onNodeWithText("DriverProfit_Report_2026-12-06.csv").assertIsDisplayed()
 
-        composeTestRule.onNodeWithText("บันทึกลงโฟลเดอร์ Download").performClick()
+        composeTestRule.onNodeWithText("ดาวน์โหลด").performClick()
         assertTrue(saveClicked)
 
-        composeTestRule.onNodeWithText("แชร์ไปยังแอปอื่น").performClick()
+        composeTestRule.onNodeWithText("แชร์").performClick()
         assertTrue(shareClicked)
     }
 }
