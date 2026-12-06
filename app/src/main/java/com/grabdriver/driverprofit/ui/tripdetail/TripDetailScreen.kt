@@ -35,6 +35,8 @@ import com.grabdriver.driverprofit.ui.components.AutoSelectTextField
 import com.grabdriver.driverprofit.ui.components.DatePickerModal
 import com.grabdriver.driverprofit.ui.theme.AppMotion
 import com.grabdriver.driverprofit.ui.theme.DriverTheme
+import com.grabdriver.driverprofit.ui.theme.rememberAnimatedDouble
+import com.grabdriver.driverprofit.ui.theme.rememberAnimatedInt
 import com.grabdriver.driverprofit.ui.theme.tabular
 import com.grabdriver.driverprofit.util.DateUtils
 import com.grabdriver.driverprofit.util.FormatUtils
@@ -101,6 +103,23 @@ fun TripDetailScreen(
     val fuelCostPerKm = if (displayDistance > 0) displayFuelCost / displayDistance else 0.0
     val profitRatio = if (displayFuelCost > 0) displayNetProfit / displayFuelCost else 0.0
     val profitPercent = if (displayFuelCost > 0) (displayNetProfit / displayFuelCost) * 100.0 else 0.0
+
+    val animatedNetProfit = rememberAnimatedDouble(displayNetProfit)
+    val animatedProfitRatio = rememberAnimatedDouble(profitRatio)
+    val animatedProfitPercent = rememberAnimatedDouble(profitPercent)
+    val animatedFare = rememberAnimatedDouble(displayFare)
+    val animatedTip = rememberAnimatedDouble(displayTip)
+    val animatedTotalIncome = rememberAnimatedDouble(totalIncome)
+    val animatedDistance = rememberAnimatedDouble(displayDistance)
+    val animatedDurationMinutes = rememberAnimatedInt(trip.durationMinutes)
+    val animatedIdleMinutes = rememberAnimatedInt(trip.estimatedIdleMinutes)
+    val animatedDashKmL = rememberAnimatedDouble(trip.dashKmL)
+    val animatedEffectiveKmL = rememberAnimatedDouble(displayEffectiveKmL)
+    val animatedFuelPrice = rememberAnimatedDouble(trip.fuelPricePerLiter)
+    val animatedFuelUsedLiters = rememberAnimatedDouble(trip.totalFuelUsedLiters)
+    val animatedFuelCost = rememberAnimatedDouble(displayFuelCost)
+    val animatedIncomePerKm = rememberAnimatedDouble(incomePerKm)
+    val animatedFuelCostPerKm = rememberAnimatedDouble(fuelCostPerKm)
 
     var showDeleteDialog by remember { mutableStateOf(false) }
 
@@ -383,9 +402,13 @@ fun TripDetailScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    val profitColor = if (displayNetProfit < 0.0) colors.loss else colors.profit
+                    val profitColor by animateColorAsState(
+                        targetValue = if (displayNetProfit < 0.0) colors.loss else colors.profit,
+                        animationSpec = tween(durationMillis = AppMotion.MediumMs, easing = AppMotion.EaseOut),
+                        label = "TripProfitColor"
+                    )
                     Text(
-                        text = FormatUtils.formatSignedBaht(displayNetProfit),
+                        text = FormatUtils.formatSignedBaht(animatedNetProfit),
                         style = MaterialTheme.typography.headlineLarge.tabular,
                         color = profitColor
                     )
@@ -411,12 +434,13 @@ fun TripDetailScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.textMuted
                                 )
+                                val safeRatio = if (abs(animatedProfitRatio) < 0.05) 0.0 else animatedProfitRatio
                                 Text(
                                     text = if (displayFuelCost > 0) {
-                                        if (profitRatio >= 0) {
-                                            String.format(Locale.US, "%.1f×", profitRatio)
+                                        if (safeRatio >= 0) {
+                                            String.format(Locale.US, "%.1f×", safeRatio)
                                         } else {
-                                            String.format(Locale.US, "-%.1f×", abs(profitRatio))
+                                            String.format(Locale.US, "-%.1f×", abs(safeRatio))
                                         }
                                     } else "-",
                                     style = MaterialTheme.typography.headlineMedium.tabular,
@@ -440,10 +464,11 @@ fun TripDetailScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.textMuted
                                 )
-                                val sign = if (profitPercent >= 0) "+" else ""
+                                val safePercent = if (abs(animatedProfitPercent) < 0.05) 0.0 else animatedProfitPercent
+                                val sign = if (safePercent >= 0) "+" else ""
                                 Text(
                                     text = if (displayFuelCost > 0) {
-                                        "$sign${String.format(Locale.US, "%.1f", profitPercent)}%"
+                                        "$sign${String.format(Locale.US, "%.1f", safePercent)}%"
                                     } else "-",
                                     style = MaterialTheme.typography.headlineMedium.tabular,
                                     color = if (profitPercent >= 0) colors.profit else colors.loss
@@ -480,39 +505,39 @@ fun TripDetailScreen(
 
                     DetailRow(
                         label = "ค่ารอบ",
-                        value = if (displayFare == 0.0) "฿0.00 (ตีรถเปล่า)" else FormatUtils.formatBaht(displayFare)
+                        value = if (displayFare == 0.0 && animatedFare == 0.0) "฿0.00 (ตีรถเปล่า)" else FormatUtils.formatBaht(animatedFare)
                     )
                     if (displayTip > 0) {
-                        DetailRow("ทิป", FormatUtils.formatSignedBaht(displayTip), valueColor = colors.profit)
+                        DetailRow("ทิป", FormatUtils.formatSignedBaht(animatedTip), valueColor = colors.profit)
                     }
-                    DetailRow("รายรับรวม", FormatUtils.formatBaht(totalIncome), emphasized = true)
+                    DetailRow("รายรับรวม", FormatUtils.formatBaht(animatedTotalIncome), emphasized = true)
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = colors.hairline)
 
-                    DetailRow("ระยะทาง", "${String.format(Locale.US, "%.2f", displayDistance)} กม.")
+                    DetailRow("ระยะทาง", "${String.format(Locale.US, "%.2f", animatedDistance)} กม.")
                     if (isIdleCalculationEnabled && trip.durationMinutes > 0) {
-                        DetailRow("เวลาในรอบ", "${trip.durationMinutes} นาที")
+                        DetailRow("เวลาในรอบ", "$animatedDurationMinutes นาที")
                     }
                     if (isIdleCalculationEnabled && trip.estimatedIdleMinutes > 0) {
-                        DetailRow("จอดนิ่ง/รถติดโดยประมาณ", "~${trip.estimatedIdleMinutes} นาที", valueColor = colors.idle)
+                        DetailRow("จอดนิ่ง/รถติดโดยประมาณ", "~$animatedIdleMinutes นาที", valueColor = colors.idle)
                     }
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = colors.hairline)
 
-                    DetailRow("อัตราสิ้นเปลืองหน้าปัด", "${String.format(Locale.US, "%.1f", trip.dashKmL)} km/L")
-                    DetailRow("อัตราสิ้นเปลืองจริง", "${String.format(Locale.US, "%.1f", displayEffectiveKmL)} km/L", valueColor = colors.profit)
+                    DetailRow("อัตราสิ้นเปลืองหน้าปัด", "${String.format(Locale.US, "%.1f", animatedDashKmL)} km/L")
+                    DetailRow("อัตราสิ้นเปลืองจริง", "${String.format(Locale.US, "%.1f", animatedEffectiveKmL)} km/L", valueColor = colors.profit)
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = colors.hairline)
 
-                    DetailRow("ราคาน้ำมัน", "${FormatUtils.formatBaht(trip.fuelPricePerLiter)}/ลิตร")
-                    DetailRow("น้ำมันที่ใช้จริง", "${String.format(Locale.US, "%.3f", trip.totalFuelUsedLiters)} ลิตร")
-                    DetailRow("ค่าน้ำมันรวม", FormatUtils.formatBaht(displayFuelCost), valueColor = colors.cost)
+                    DetailRow("ราคาน้ำมัน", "${FormatUtils.formatBaht(animatedFuelPrice)}/ลิตร")
+                    DetailRow("น้ำมันที่ใช้จริง", "${String.format(Locale.US, "%.3f", animatedFuelUsedLiters)} ลิตร")
+                    DetailRow("ค่าน้ำมันรวม", FormatUtils.formatBaht(animatedFuelCost), valueColor = colors.cost)
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = colors.hairline)
 
-                    DetailRow("รายรับต่อกิโลเมตร", "${FormatUtils.formatBaht(incomePerKm)}/กม.")
-                    DetailRow("ค่าน้ำมันต่อกิโลเมตร", "${FormatUtils.formatBaht(fuelCostPerKm)}/กม.", valueColor = colors.cost)
+                    DetailRow("รายรับต่อกิโลเมตร", "${FormatUtils.formatBaht(animatedIncomePerKm)}/กม.")
+                    DetailRow("ค่าน้ำมันต่อกิโลเมตร", "${FormatUtils.formatBaht(animatedFuelCostPerKm)}/กม.", valueColor = colors.cost)
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = colors.hairline)
 
                     DetailRow(
                         label = if (displayNetProfit >= 0) "กำไรสุทธิ" else "ขาดทุนสุทธิ",
-                        value = FormatUtils.formatSignedBaht(displayNetProfit),
+                        value = FormatUtils.formatSignedBaht(animatedNetProfit),
                         valueColor = if (displayNetProfit >= 0) colors.profit else colors.loss,
                         emphasized = true
                     )

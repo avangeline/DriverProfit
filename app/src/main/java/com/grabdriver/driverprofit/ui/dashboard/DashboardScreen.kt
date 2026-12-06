@@ -2,6 +2,7 @@ package com.grabdriver.driverprofit.ui.dashboard
 
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
@@ -22,25 +23,40 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Route
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.grabdriver.driverprofit.data.local.entity.TripRecordEntity
 import com.grabdriver.driverprofit.domain.model.TripFilter
 import com.grabdriver.driverprofit.ui.components.*
+import com.grabdriver.driverprofit.ui.settings.FuelPriceSettingsScreen
+import com.grabdriver.driverprofit.ui.settings.SettingsScreen
+import com.grabdriver.driverprofit.ui.settings.VehicleSettingsScreen
 import com.grabdriver.driverprofit.ui.theme.AppMotion
 import com.grabdriver.driverprofit.ui.theme.DriverTheme
 import com.grabdriver.driverprofit.ui.theme.tabular
 import com.grabdriver.driverprofit.ui.tripdetail.TripDetailScreen
 import com.grabdriver.driverprofit.util.DateUtils
 import kotlinx.coroutines.launch
+
+private sealed interface DashboardRoute {
+    data object Main : DashboardRoute
+    data object Settings : DashboardRoute
+    data class Vehicles(val returnToSettings: Boolean = false) : DashboardRoute
+    data class FuelPrice(val returnToSettings: Boolean = false) : DashboardRoute
+    data class TripDetail(val tripId: Long) : DashboardRoute
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -65,17 +81,15 @@ fun DashboardScreen(
 
     var showQuickEntrySheet by remember { mutableStateOf(false) }
     var showDatePickerDialog by remember { mutableStateOf(false) }
-    var showEditFuelDialog by remember { mutableStateOf(false) }
-    var showVehicleDialog by remember { mutableStateOf(false) }
-    var showSettingsDialog by remember { mutableStateOf(false) }
     var showExportOptionsDialog by remember { mutableStateOf(false) }
     var tripForAddTip by remember { mutableStateOf<TripRecordEntity?>(null) }
-    var tripForDetailId by remember { mutableStateOf<Long?>(null) }
+    var currentRoute by remember { mutableStateOf<DashboardRoute>(DashboardRoute.Main) }
     var lastDetailTrip by remember { mutableStateOf<TripRecordEntity?>(null) }
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
     fun handleCsvSaveResult(result: Result<SavedCsvResult>) {
         result.onSuccess { saved ->
@@ -114,7 +128,8 @@ fun DashboardScreen(
         }
     }
 
-    val currentDetailTrip = trips.firstOrNull { it.id == tripForDetailId }
+    val activeTripId = (currentRoute as? DashboardRoute.TripDetail)?.tripId
+    val currentDetailTrip = trips.firstOrNull { it.id == activeTripId }
     LaunchedEffect(currentDetailTrip) {
         if (currentDetailTrip != null) {
             lastDetailTrip = currentDetailTrip
@@ -126,9 +141,12 @@ fun DashboardScreen(
     }
 
     AnimatedContent(
-        targetState = tripForDetailId,
+        targetState = currentRoute,
         transitionSpec = {
-            if (targetState != null) {
+            val isBackward = targetState == DashboardRoute.Main ||
+                (initialState is DashboardRoute.Vehicles && targetState == DashboardRoute.Settings) ||
+                (initialState is DashboardRoute.FuelPrice && targetState == DashboardRoute.Settings)
+            if (!isBackward) {
                 (slideInHorizontally(tween(AppMotion.NavigationMs, easing = AppMotion.EaseOut)) { it } +
                     fadeIn(tween(AppMotion.MediumMs, easing = AppMotion.EaseOut))) togetherWith
                     (slideOutHorizontally(tween(AppMotion.MediumMs, easing = AppMotion.EaseOut)) { -it / 3 } +
@@ -141,44 +159,130 @@ fun DashboardScreen(
             }
         },
         label = "DashboardScreenNavigationAnim"
-    ) { detailId ->
-        val activeTrip = if (detailId != null) (trips.firstOrNull { it.id == detailId } ?: lastDetailTrip) else null
-        if (detailId != null && activeTrip != null) {
-            val isDeadhead = activeTrip.fare == 0.0
-            val paidTripNumber = if (!isDeadhead) {
-                trips.filter {
-                    it.fare > 0.0 && (it.timestamp < activeTrip.timestamp || (it.timestamp == activeTrip.timestamp && it.id <= activeTrip.id))
-                }.size
-            } else 0
-            val tripLabel = if (isDeadhead) "รอบตีรถเปล่า" else "รอบ #$paidTripNumber"
+    ) { route ->
+        when (route) {
+            is DashboardRoute.Settings -> {
+                SettingsScreen(
+                    selectedVehicleName = selectedVehicle?.name,
+                    fuelPrice = fuelPrice,
+                    themeMode = themeMode,
+                    onSelectThemeMode = { mode -> viewModel.setThemeMode(mode) },
+                    isIdleCalculationEnabled = isIdleCalculationEnabled,
+                    onToggleIdleCalculation = { enabled -> viewModel.setIdleCalculationEnabled(enabled) },
+                    onOpenVehicleSettings = {
+                        currentRoute = DashboardRoute.Vehicles(returnToSettings = true)
+                    },
+                    onOpenFuelSettings = {
+                        currentRoute = DashboardRoute.FuelPrice(returnToSettings = true)
+                    },
+                    onBack = { currentRoute = DashboardRoute.Main }
+                )
+            }
 
-            TripDetailScreen(
-                trip = activeTrip,
-                tripNumber = paidTripNumber,
-                isIdleCalculationEnabled = isIdleCalculationEnabled,
-                onBack = { tripForDetailId = null },
-                onDeleteTrip = {
-                    viewModel.deleteTrip(activeTrip)
-                    Toast.makeText(context, "ลบ$tripLabel แล้ว", Toast.LENGTH_SHORT).show()
-                    tripForDetailId = null
-                },
-                onSaveEdit = { fare, tip, distanceKm, dashKmL, durationMinutes, dateString ->
-                    viewModel.updateTrip(
-                        original = activeTrip,
-                        fare = fare,
-                        tip = tip,
-                        distanceKm = distanceKm,
-                        dashKmL = dashKmL,
-                        durationMinutes = durationMinutes,
-                        dateString = dateString
+            is DashboardRoute.Vehicles -> {
+                VehicleSettingsScreen(
+                    vehicles = allVehicles,
+                    selectedVehicleId = selectedVehicle?.id ?: 1,
+                    onSelectVehicle = { id ->
+                        viewModel.selectVehicle(id)
+                        if (!route.returnToSettings) {
+                            currentRoute = DashboardRoute.Main
+                        }
+                    },
+                    onAddNewVehicle = { name, type, kmL, idle ->
+                        viewModel.addNewVehicle(name, type, kmL, idle)
+                        Toast.makeText(context, "เพิ่มรุ่นรถ $name แล้ว", Toast.LENGTH_SHORT).show()
+                    },
+                    onUpdateVehicle = { id, name, type, kmL, idle ->
+                        viewModel.updateVehicle(id, name, type, kmL, idle)
+                        Toast.makeText(context, "แก้ไขรุ่นรถ $name แล้ว", Toast.LENGTH_SHORT).show()
+                    },
+                    onDeleteVehicle = { vehicle ->
+                        viewModel.deleteVehicle(vehicle)
+                        Toast.makeText(context, "ลบรุ่นรถ ${vehicle.name} แล้ว", Toast.LENGTH_SHORT).show()
+                    },
+                    onBack = {
+                        currentRoute = if (route.returnToSettings) {
+                            DashboardRoute.Settings
+                        } else {
+                            DashboardRoute.Main
+                        }
+                    }
+                )
+            }
+
+            is DashboardRoute.FuelPrice -> {
+                FuelPriceSettingsScreen(
+                    currentPrice = fuelPrice,
+                    onSavePrice = { newPrice ->
+                        viewModel.updateFuelPrice(newPrice)
+                        Toast.makeText(context, "อัปเดตราคาน้ำมันแล้ว", Toast.LENGTH_SHORT).show()
+                    },
+                    onBack = {
+                        currentRoute = if (route.returnToSettings) {
+                            DashboardRoute.Settings
+                        } else {
+                            DashboardRoute.Main
+                        }
+                    }
+                )
+            }
+
+            is DashboardRoute.TripDetail -> {
+                val activeTrip = trips.firstOrNull { it.id == route.tripId } ?: lastDetailTrip
+                if (activeTrip != null) {
+                    val isDeadhead = activeTrip.fare == 0.0
+                    val paidTripNumber = if (!isDeadhead) {
+                        trips.filter {
+                            it.fare > 0.0 && (it.timestamp < activeTrip.timestamp || (it.timestamp == activeTrip.timestamp && it.id <= activeTrip.id))
+                        }.size
+                    } else 0
+                    val tripLabel = if (isDeadhead) "รอบตีรถเปล่า" else "รอบ #$paidTripNumber"
+
+                    TripDetailScreen(
+                        trip = activeTrip,
+                        tripNumber = paidTripNumber,
+                        isIdleCalculationEnabled = isIdleCalculationEnabled,
+                        onBack = { currentRoute = DashboardRoute.Main },
+                        onDeleteTrip = {
+                            viewModel.deleteTrip(activeTrip)
+                            Toast.makeText(context, "ลบ$tripLabel แล้ว", Toast.LENGTH_SHORT).show()
+                            currentRoute = DashboardRoute.Main
+                        },
+                        onSaveEdit = { fare, tip, distanceKm, dashKmL, durationMinutes, dateString ->
+                            viewModel.updateTrip(
+                                original = activeTrip,
+                                fare = fare,
+                                tip = tip,
+                                distanceKm = distanceKm,
+                                dashKmL = dashKmL,
+                                durationMinutes = durationMinutes,
+                                dateString = dateString
+                            )
+                            Toast.makeText(context, "บันทึกการแก้ไข$tripLabel แล้ว", Toast.LENGTH_SHORT).show()
+                        }
                     )
-                    Toast.makeText(context, "บันทึกการแก้ไข$tripLabel แล้ว", Toast.LENGTH_SHORT).show()
                 }
-            )
-        } else {
-            Scaffold(
-                modifier = modifier.fillMaxSize(),
-                containerColor = colors.background,
+            }
+
+            DashboardRoute.Main -> {
+                BackHandler(enabled = drawerState.isOpen) {
+                    coroutineScope.launch { drawerState.close() }
+                }
+
+                ModalNavigationDrawer(
+                    drawerState = drawerState,
+                    scrimColor = Color.Black.copy(alpha = 0.5f),
+                    drawerContent = {
+                        NavigationDrawerContent(
+                            onOpenSettings = { currentRoute = DashboardRoute.Settings },
+                            onCloseDrawer = { coroutineScope.launch { drawerState.close() } }
+                        )
+                    }
+                ) {
+                Scaffold(
+                    modifier = modifier.fillMaxSize(),
+                    containerColor = colors.background,
                     snackbarHost = {
                     SnackbarHost(hostState = snackbarHostState) { data ->
                         Surface(
@@ -283,9 +387,23 @@ fun DashboardScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                DriverBrandMark(size = 28.dp)
+                                // App brand icon doubles as the navigation pane trigger
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .semantics {
+                                            contentDescription = "เปิดเมนูหลัก"
+                                            role = Role.Button
+                                        }
+                                        .clickable { coroutineScope.launch { drawerState.open() } }
+                                ) {
+                                    DriverBrandMark(size = 28.dp)
+                                }
+
                                 Column {
                                     Text(
                                         text = "DriverProfit",
@@ -301,50 +419,33 @@ fun DashboardScreen(
                                 }
                             }
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (!isToday) {
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = colors.surfaceRaised,
-                                        border = BorderStroke(1.dp, colors.hairline),
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable { viewModel.selectToday() }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Today,
-                                                contentDescription = "กลับไปวันนี้",
-                                                tint = colors.profit,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = "วันนี้",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Medium,
-                                                color = colors.profit
-                                            )
-                                        }
-                                    }
-                                }
-
-                                IconButton(
-                                    onClick = { showSettingsDialog = true },
-                                    modifier = Modifier.size(40.dp)
+                            if (!isToday) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = colors.surfaceRaised,
+                                    border = BorderStroke(1.dp, colors.hairline),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { viewModel.selectToday() }
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Settings,
-                                        contentDescription = "ตั้งค่า",
-                                        tint = colors.textSecondary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Today,
+                                            contentDescription = "กลับไปวันนี้",
+                                            tint = colors.profit,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "วันนี้",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            color = colors.profit
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -422,8 +523,12 @@ fun DashboardScreen(
                             selectedVehicle = selectedVehicle,
                             fuelPrice = fuelPrice,
                             hasTrips = trips.isNotEmpty(),
-                            onVehicleClick = { showVehicleDialog = true },
-                            onFuelPriceClick = { showEditFuelDialog = true },
+                            onVehicleClick = {
+                                currentRoute = DashboardRoute.Vehicles(returnToSettings = false)
+                            },
+                            onFuelPriceClick = {
+                                currentRoute = DashboardRoute.FuelPrice(returnToSettings = false)
+                            },
                             onExportClick = {
                                 if (trips.isEmpty()) {
                                     Toast.makeText(
@@ -660,7 +765,7 @@ fun DashboardScreen(
                                 trip = trip,
                                 tripNumber = paidTripNumber,
                                 onAddOrEditTip = { tripForAddTip = trip },
-                                onViewDetail = { tripForDetailId = trip.id }
+                                onViewDetail = { currentRoute = DashboardRoute.TripDetail(trip.id) }
                             )
                         }
                     }
@@ -669,6 +774,8 @@ fun DashboardScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                     }
                 }
+                }
+            }
             }
         }
     }
@@ -699,38 +806,6 @@ fun DashboardScreen(
         )
     }
 
-    if (showEditFuelDialog) {
-        EditFuelDialog(
-            currentPrice = fuelPrice,
-            onDismiss = { showEditFuelDialog = false },
-            onSavePrice = { newPrice ->
-                viewModel.updateFuelPrice(newPrice)
-                Toast.makeText(context, "อัปเดตราคาน้ำมันแล้ว", Toast.LENGTH_SHORT).show()
-            }
-        )
-    }
-
-    if (showVehicleDialog) {
-        VehicleSettingDialog(
-            vehicles = allVehicles,
-            selectedVehicleId = selectedVehicle?.id ?: 1,
-            onDismiss = { showVehicleDialog = false },
-            onSelectVehicle = { id -> viewModel.selectVehicle(id) },
-            onAddNewVehicle = { name, type, kmL, idle ->
-                viewModel.addNewVehicle(name, type, kmL, idle)
-                Toast.makeText(context, "เพิ่มรุ่นรถ $name แล้ว", Toast.LENGTH_SHORT).show()
-            },
-            onUpdateVehicle = { id, name, type, kmL, idle ->
-                viewModel.updateVehicle(id, name, type, kmL, idle)
-                Toast.makeText(context, "แก้ไขรุ่นรถ $name แล้ว", Toast.LENGTH_SHORT).show()
-            },
-            onDeleteVehicle = { vehicle ->
-                viewModel.deleteVehicle(vehicle)
-                Toast.makeText(context, "ลบรุ่นรถ ${vehicle.name} แล้ว", Toast.LENGTH_SHORT).show()
-            }
-        )
-    }
-
     tripForAddTip?.let { trip ->
         val isDeadhead = trip.fare == 0.0
         val paidTripNumber = if (!isDeadhead) {
@@ -757,18 +832,6 @@ fun DashboardScreen(
             initialDateString = selectedDateString,
             onDateSelected = { newDate -> viewModel.selectDate(newDate) },
             onDismiss = { showDatePickerDialog = false }
-        )
-    }
-
-    if (showSettingsDialog) {
-        AppSettingsDialog(
-            themeMode = themeMode,
-            onSelectThemeMode = { mode -> viewModel.setThemeMode(mode) },
-            isIdleCalculationEnabled = isIdleCalculationEnabled,
-            onToggleIdleCalculation = { enabled -> viewModel.setIdleCalculationEnabled(enabled) },
-            onOpenVehicleSettings = { showVehicleDialog = true },
-            onOpenFuelSettings = { showEditFuelDialog = true },
-            onDismiss = { showSettingsDialog = false }
         )
     }
 

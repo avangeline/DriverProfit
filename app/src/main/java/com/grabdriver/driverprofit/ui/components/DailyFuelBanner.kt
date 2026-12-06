@@ -44,16 +44,17 @@ fun DailyFuelBanner(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // เลือกรุ่นรถ
+            // เลือกรุ่นรถ (12.dp outer - 4.dp padding = 8.dp inner radius)
             Row(
                 modifier = Modifier
                     .weight(1f)
+                    .height(36.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { onVehicleClick() }
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -85,17 +86,18 @@ fun DailyFuelBanner(
             // ราคาน้ำมันวันนี้
             Row(
                 modifier = Modifier
+                    .height(36.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { onFuelPriceClick() }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.LocalGasStation,
                     contentDescription = "ราคาน้ำมัน",
                     tint = colors.textSecondary,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = "${FormatUtils.formatBaht(fuelPrice)}/L",

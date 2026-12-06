@@ -3,6 +3,7 @@ package com.grabdriver.driverprofit.ui.components
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
@@ -10,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.grabdriver.driverprofit.ui.theme.DriverTheme
@@ -33,6 +35,7 @@ fun AutoSelectTextField(
     isError: Boolean = false,
     enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(10.dp),
+    textStyle: TextStyle = LocalTextStyle.current,
     onBlur: (() -> Unit)? = null
 ) {
     val colors = DriverTheme.colors
@@ -105,6 +108,7 @@ fun AutoSelectTextField(
         isError = isError,
         enabled = enabled,
         shape = shape,
+        textStyle = textStyle,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = colors.profit,
             unfocusedBorderColor = colors.hairline,

@@ -1,6 +1,6 @@
 package com.grabdriver.driverprofit.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import com.grabdriver.driverprofit.domain.model.DailySummary
 import com.grabdriver.driverprofit.ui.theme.AppMotion
 import com.grabdriver.driverprofit.ui.theme.DriverTheme
+import com.grabdriver.driverprofit.ui.theme.rememberAnimatedDouble
+import com.grabdriver.driverprofit.ui.theme.rememberAnimatedInt
 import com.grabdriver.driverprofit.ui.theme.tabular
 import com.grabdriver.driverprofit.util.DateUtils
 import com.grabdriver.driverprofit.util.FormatUtils
@@ -45,11 +47,23 @@ fun SummaryCard(
         "กำไรสุทธิ • ${DateUtils.formatThaiDateShort(summary.dateString)}"
     }
 
-    val profitColor = when {
+    val targetProfitColor = when {
         summary.totalNetProfit > 0.0 -> colors.profit
         summary.totalNetProfit < 0.0 -> colors.loss
         else -> colors.textPrimary
     }
+    val profitColor by animateColorAsState(
+        targetValue = targetProfitColor,
+        animationSpec = tween(durationMillis = AppMotion.MediumMs, easing = AppMotion.EaseOut),
+        label = "SummaryProfitColor"
+    )
+
+    val animatedNetProfit = rememberAnimatedDouble(summary.totalNetProfit)
+    val animatedIncome = rememberAnimatedDouble(summary.totalIncome)
+    val animatedFuelCost = rememberAnimatedDouble(summary.totalFuelCost)
+    val animatedTripsCount = rememberAnimatedInt(summary.totalTripsCount)
+    val animatedDistanceKm = rememberAnimatedDouble(summary.totalDistanceKm)
+    val animatedAverageKmL = rememberAnimatedDouble(summary.averageEffectiveKmL.coerceAtLeast(0.0))
 
     // สัดส่วนรายได้ต่อค่าน้ำมันสำหรับแถบแสดงผล (Visual Moment)
     val totalOutflowAndProfit = (summary.totalIncome.coerceAtLeast(0.0) + summary.totalFuelCost.coerceAtLeast(0.0))
@@ -59,11 +73,7 @@ fun SummaryCard(
         totalOutflowAndProfit > 0.0 -> (summary.totalNetProfit / summary.totalIncome).toFloat().coerceIn(0f, 1f)
         else -> 0f
     }
-    val animatedProfitRatio by animateFloatAsState(
-        targetValue = targetProfitRatio,
-        animationSpec = tween(durationMillis = AppMotion.MediumMs, easing = AppMotion.EaseOut),
-        label = "ProfitSplitBar"
-    )
+    val animatedProfitRatio = rememberAnimatedDouble(targetProfitRatio.toDouble()).toFloat()
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -88,7 +98,7 @@ fun SummaryCard(
                     color = colors.textSecondary
                 )
                 Text(
-                    text = "${summary.totalTripsCount} รอบ",
+                    text = "$animatedTripsCount รอบ",
                     style = MaterialTheme.typography.labelMedium.tabular,
                     color = colors.textMuted
                 )
@@ -97,7 +107,7 @@ fun SummaryCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = FormatUtils.formatSignedBaht(summary.totalNetProfit),
+                text = FormatUtils.formatSignedBaht(animatedNetProfit),
                 style = MaterialTheme.typography.headlineLarge.tabular,
                 color = profitColor
             )
@@ -164,13 +174,13 @@ fun SummaryCard(
                 LedgerLegendItem(
                     dotColor = colors.profit,
                     label = "รายรับรวม",
-                    value = FormatUtils.formatBaht(summary.totalIncome),
+                    value = FormatUtils.formatBaht(animatedIncome),
                     valueColor = colors.textPrimary
                 )
                 LedgerLegendItem(
                     dotColor = barCostColor,
                     label = "ค่าน้ำมันรวม",
-                    value = FormatUtils.formatBaht(summary.totalFuelCost),
+                    value = FormatUtils.formatBaht(animatedFuelCost),
                     valueColor = barCostColor,
                     alignEnd = true
                 )
@@ -187,20 +197,20 @@ fun SummaryCard(
             ) {
                 MetricColumn(
                     label = "รอบที่ได้ค่ารอบ",
-                    value = "${summary.totalTripsCount} รอบ",
+                    value = "$animatedTripsCount รอบ",
                     valueColor = colors.textPrimary,
                     alignment = Alignment.Start
                 )
                 MetricColumn(
                     label = "ระยะทางรวม",
-                    value = "${String.format(Locale.US, "%.1f", summary.totalDistanceKm)} กม.",
+                    value = "${String.format(Locale.US, "%.1f", animatedDistanceKm)} กม.",
                     valueColor = colors.textPrimary,
                     alignment = Alignment.CenterHorizontally
                 )
                 MetricColumn(
                     label = "สิ้นเปลืองจริง",
                     value = if (summary.averageEffectiveKmL > 0.0) {
-                        "${String.format(Locale.US, "%.1f", summary.averageEffectiveKmL)} km/L"
+                        "${String.format(Locale.US, "%.1f", animatedAverageKmL)} km/L"
                     } else "-",
                     valueColor = if (summary.averageEffectiveKmL > 0.0) colors.profit else colors.textMuted,
                     alignment = Alignment.End
